@@ -1,0 +1,24 @@
+package <<.Service>>_test
+
+import (
+	"testing"
+
+	"github.com/DataDack/datadack-go/datadacktest"
+	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+
+	pt "github.com/DataDack/terraform-provider-datadack/internal/providertest"
+)
+
+func Test<<.Type>>(t *testing.T) {
+	s := datadacktest.New(t)
+	const name = "datadack_<<.Name>>.main"
+	// TODO: teach datadacktest the routes, add its kind to the leftovers check
+	// in providertest, and test every field: set, changed and left out.
+	pt.Run(t, s,
+		resource.TestStep{Config: `resource "datadack_<<.Name>>" "main" { name = "one" }`, Check: pt.Value(name, "name", "one")},
+		resource.TestStep{ResourceName: name, ImportState: true, ImportStateVerify: true},
+		resource.TestStep{Config: `resource "datadack_<<.Name>>" "main" { name = "two" }`,
+			ConfigPlanChecks: pt.Will(name, plancheck.ResourceActionUpdate), Check: pt.Value(name, "name", "two")},
+	)
+}
