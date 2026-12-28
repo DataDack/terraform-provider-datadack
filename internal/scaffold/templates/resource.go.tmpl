@@ -1,0 +1,116 @@
+package <<.Service>>
+
+import (
+	"context"
+
+	datadack "github.com/DataDack/datadack-go"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types"
+
+	fw "github.com/DataDack/terraform-provider-datadack/internal/framework"
+)
+
+type <<.Var>>Resource struct{ fw.WithClient }
+
+// New<<.Type>> is the datadack_<<.Name>> resource.
+func New<<.Type>>() resource.Resource { return &<<.Var>>Resource{} }
+
+var _ fw.Resource = (*<<.Var>>Resource)(nil)
+
+// TODO: add the other fields here, in from and in Schema.
+type <<.Var>>Model struct {
+	ID   types.String `tfsdk:"id"`
+	Name types.String `tfsdk:"name"`
+}
+
+func (m *<<.Var>>Model) from(v *datadack.<<.Type>>) {
+	m.ID = types.StringValue(v.ID)
+	m.Name = types.StringValue(v.Name)
+}
+
+func (*<<.Var>>Resource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_<<.Name>>"
+}
+
+// Updatable lists what Update sends. Every other field is fw.Fixed or read-only.
+func (*<<.Var>>Resource) Updatable() []string { return []string{"name"} }
+
+func (*<<.Var>>Resource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+	resp.Schema = schema.Schema{
+		MarkdownDescription: "TODO: what it is, in one sentence.",
+		Attributes: map[string]schema.Attribute{
+			"id":   fw.ID(),
+			"name": fw.Name("<<.Text>>"),
+		},
+	}
+}
+
+func (r *<<.Var>>Resource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var m <<.Var>>Model
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	v, err := r.Client.<<.Type>>s.Create(ctx, datadack.<<.Type>>Create{Name: m.Name.ValueString()})
+	if err != nil {
+		fw.AddError(&resp.Diagnostics, "create the <<.Text>>", err)
+		return
+	}
+	// TODO: if the API works in the background, save the state here first, then
+	// wait. See vpc_resource.go.
+	m.from(v)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+func (r *<<.Var>>Resource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var m <<.Var>>Model
+	resp.Diagnostics.Append(req.State.Get(ctx, &m)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	v, err := r.Client.<<.Type>>s.Get(ctx, m.ID.ValueString())
+	if datadack.IsNotFound(err) {
+		resp.State.RemoveResource(ctx)
+		return
+	}
+	if err != nil {
+		fw.AddError(&resp.Diagnostics, "read the <<.Text>>", err)
+		return
+	}
+	m.from(v)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+func (r *<<.Var>>Resource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var m <<.Var>>Model
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	v, err := r.Client.<<.Type>>s.Update(ctx, m.ID.ValueString(), datadack.<<.Type>>Update{Name: m.Name.ValueString()})
+	if err != nil {
+		fw.AddError(&resp.Diagnostics, "update the <<.Text>>", err)
+		return
+	}
+	m.from(v)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
+
+func (r *<<.Var>>Resource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var m <<.Var>>Model
+	resp.Diagnostics.Append(req.State.Get(ctx, &m)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// TODO: does deleting it also delete something people made? Then check for
+	// that first. See vpc_resource.go.
+	if err := r.Client.<<.Type>>s.Delete(ctx, m.ID.ValueString()); err != nil {
+		fw.AddError(&resp.Diagnostics, "delete the <<.Text>>", err)
+	}
+}
+
+func (*<<.Var>>Resource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
