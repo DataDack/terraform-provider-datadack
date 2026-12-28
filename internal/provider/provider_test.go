@@ -86,7 +86,7 @@ func TestChangesInTheConsoleAreFound(t *testing.T) {
 // The connection drops after DataDack did the work. Nothing may be made twice.
 func TestLostAnswers(t *testing.T) {
 	s := datadacktest.New(t)
-	for _, path := range []string{"vpc/networks", "vpc/subnets", "vpc/securitygroups"} {
+	for _, path := range []string{"vpc/networks", "vpc/subnets", "vpc/securitygroups", "vpc/staticips", "compute/sshkeys", "compute/diskstorage", "compute/instances"} {
 		s.Inject(datadacktest.Fault{Method: http.MethodPost, Path: "/api/v1/" + path, Lose: true})
 		s.Inject(datadacktest.Fault{Method: http.MethodDelete, Path: "/api/v1/" + path, Lose: true})
 	}
@@ -96,9 +96,22 @@ func TestLostAnswers(t *testing.T) {
 				vpc_id = datadack_vpc.main.id
 				cidr = "10.0.1.0/24"
 				availability_zone = "ap-south-3a"
-			}`,
+			}
+			resource "datadack_ssh_key" "me" {
+				name = "me"
+				public_key = "ssh-ed25519 AAAA"
+			}
+			resource "datadack_static_ip" "web" {
+				name = "web"
+				region = "ap-south-3"
+			}
+			resource "datadack_disk" "data" {
+				name = "data"
+				size_gb = 10
+				availability_zone = "ap-south-3a"
+			}` + pt.VM("allow_stopping_vm = true"),
 		Check: func(*terraform.State) error {
-			for kind, want := range map[string]int{"vpc": 1, "subnet": 1, "group": 2, "rule": 2} { // with the VPC's default group and its rule
+			for kind, want := range map[string]int{"vpc": 1, "subnet": 1, "group": 2, "rule": 2, "key": 1, "ip": 1, "disk": 2, "vm": 1} { // with the VPC's default group and its rule, and the boot disk
 				if got := len(s.All(kind)); got != want {
 					return fmt.Errorf("%d of %s, want %d", got, kind, want)
 				}
@@ -173,18 +186,11 @@ func TestExamplesWork(t *testing.T) {
 		})
 	}
 	// Data sources find what the resources' examples made.
-	base := read("resources/datadack_security_group/resource.tf") + `
-resource "datadack_subnet" "app" {
-  name              = "app-1"
-  vpc_id            = datadack_vpc.main.id
-  cidr              = "10.0.0.0/24"
-  availability_zone = "ap-south-3a"
-}
-`
+	base := read("resources/datadack_vm/resource.tf") + read("resources/datadack_static_ip/resource.tf") + read("resources/datadack_disk/resource.tf")
 	for _, name := range folders("data-sources") {
 		t.Run(name, func(t *testing.T) {
 			pt.Run(t, datadacktest.New(t), resource.TestStep{Config: base},
-				resource.TestStep{Config: base + read("data-sources/"+name+"/data-source.tf")})
+				resource.TestStep{Config: base + strings.Replace(read("data-sources/"+name+"/data-source.tf"), `"datadack_image" "ubuntu"`, `"datadack_image" "looked_up"`, 1)})
 		})
 	}
 }

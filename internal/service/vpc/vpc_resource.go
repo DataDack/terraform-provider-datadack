@@ -6,7 +6,6 @@ import (
 
 	datadack "github.com/DataDack/datadack-go"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -163,7 +162,7 @@ func (r *vpcResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 	ctx, cancel := fw.Limit(ctx, &resp.Diagnostics, fw.DeleteTimeout, m.Timeouts.Delete)
 	defer cancel()
 	id := m.ID.ValueString()
-	if !empty(ctx, &resp.Diagnostics, "VPC", id, r.Client.VPCs.Contents) {
+	if !fw.Empty(ctx, &resp.Diagnostics, "VPC", id, r.Client.VPCs.Contents) {
 		return
 	}
 	err := r.Client.VPCs.Delete(ctx, id)
@@ -173,26 +172,6 @@ func (r *vpcResource) Delete(ctx context.Context, req resource.DeleteRequest, re
 	if err != nil {
 		fw.AddError(&resp.Diagnostics, "delete the VPC", err)
 	}
-}
-
-// empty reports whether a network can be deleted without taking anything else
-// with it, and explains when it cannot.
-func empty(ctx context.Context, diags *diag.Diagnostics, what, id string, contents func(context.Context, string) ([]datadack.Content, error)) bool {
-	rows, err := contents(ctx, id)
-	if datadack.IsNotFound(err) {
-		return true
-	}
-	if err != nil {
-		fw.AddError(diags, "check what the "+what+" still holds", err)
-		return false
-	}
-	if len(rows) > 0 {
-		diags.AddError("The "+what+" is not empty",
-			"DataDack would delete these together with the "+what+", or refuse because of them:\n"+fw.List(rows)+
-				"\n\nTerraform did not make them for this "+what+", or does not know that they belong to it. "+
-				"Delete them first, or bring them in with terraform import.")
-	}
-	return len(rows) == 0
 }
 
 func (*vpcResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {

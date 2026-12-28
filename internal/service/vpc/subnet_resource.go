@@ -165,7 +165,7 @@ func (r *subnetResource) Delete(ctx context.Context, req resource.DeleteRequest,
 	ctx, cancel := fw.Limit(ctx, &resp.Diagnostics, fw.DeleteTimeout, m.Timeouts.Delete)
 	defer cancel()
 	id := m.ID.ValueString()
-	if !empty(ctx, &resp.Diagnostics, "subnet", id, r.Client.Subnets.Contents) {
+	if !fw.Empty(ctx, &resp.Diagnostics, "subnet", id, r.Client.Subnets.Contents) {
 		return
 	}
 	err := r.Client.Subnets.Delete(ctx, id)

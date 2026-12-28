@@ -4,20 +4,24 @@ import (
 	"context"
 	"fmt"
 	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
 // Time limits when the configuration sets none.
 const (
 	CreateTimeout = 20 * time.Minute
+	UpdateTimeout = 20 * time.Minute
 	DeleteTimeout = 20 * time.Minute
 )
 
@@ -68,6 +72,62 @@ func Timeouts(ctx context.Context) schema.Attribute {
 		Create: true, CreateDescription: "How long to wait until it is ready, such as `30m`. 20 minutes by default.",
 		Delete: true, DeleteDescription: "How long to wait until it is deleted. 20 minutes by default.",
 	})
+}
+
+// TimeoutsWithUpdate is Timeouts for a resource whose changes take a while too.
+func TimeoutsWithUpdate(ctx context.Context) schema.Attribute {
+	return timeouts.Attributes(ctx, timeouts.Opts{
+		Create: true, CreateDescription: "How long to wait until it is ready, such as `30m`. 20 minutes by default.",
+		Update: true, UpdateDescription: "How long a change may take. 20 minutes by default.",
+		Delete: true, DeleteDescription: "How long to wait until it is deleted. 20 minutes by default.",
+	})
+}
+
+// Description is a text that DataDack can replace but not empty.
+func Description(what string) schema.StringAttribute {
+	return schema.StringAttribute{
+		MarkdownDescription: "What the " + what + " is for. DataDack can replace a description but not empty it, so removing this line keeps the last one.",
+		Optional:            true, Computed: true,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+		Validators:    []validator.String{stringvalidator.LengthBetween(1, 500)},
+	}
+}
+
+// RequiredName is the name of a resource that DataDack does not name itself.
+func RequiredName(what string) schema.StringAttribute {
+	return schema.StringAttribute{MarkdownDescription: "The " + what + "'s name, 2 to 100 characters.", Required: true, Validators: NameRules()}
+}
+
+// OptionalFixed is an optional text field that cannot change. DataDack fills it
+// in when it is left out.
+func OptionalFixed(description string, rules ...validator.String) schema.StringAttribute {
+	return schema.StringAttribute{
+		MarkdownDescription: description + " Changing it replaces the resource.",
+		Optional:            true, Computed: true,
+		PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplaceIfConfigured(), stringplanmodifier.UseStateForUnknown()},
+		Validators:    rules,
+	}
+}
+
+// Replaces reports whether a planned change replaces the resource, for use in
+// ModifyPlan. The framework itself does not say so there. Every field that is
+// neither updatable nor read-only replaces the resource, which
+// TestEveryFieldIsClassified makes sure of.
+func Replaces(ctx context.Context, r Resource, req resource.ModifyPlanRequest) bool {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return false
+	}
+	var plan, state map[string]tftypes.Value
+	if req.Plan.Raw.As(&plan) != nil || req.State.Raw.As(&state) != nil {
+		return false
+	}
+	for name, a := range req.Plan.Schema.GetAttributes() {
+		readOnly := a.IsComputed() && !a.IsOptional()
+		if !readOnly && !slices.Contains(r.Updatable(), name) && !plan[name].Equal(state[name]) {
+			return true
+		}
+	}
+	return false
 }
 
 // Limit is the context for one operation. It ends after the configured time.
