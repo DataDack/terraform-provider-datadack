@@ -64,6 +64,26 @@ func AddError(diags *diag.Diagnostics, action string, err error) {
 	diags.AddError("Could not "+action, detail)
 }
 
+// Empty reports whether something can be deleted without taking anything else
+// with it, and explains when it cannot.
+func Empty(ctx context.Context, diags *diag.Diagnostics, what, id string, contents func(context.Context, string) ([]datadack.Content, error)) bool {
+	rows, err := contents(ctx, id)
+	if datadack.IsNotFound(err) {
+		return true
+	}
+	if err != nil {
+		AddError(diags, "check what the "+what+" still holds", err)
+		return false
+	}
+	if len(rows) > 0 {
+		diags.AddError("The "+what+" is not empty",
+			"DataDack would delete these together with the "+what+", or refuse because of them:\n"+List(rows)+
+				"\n\nTerraform did not make them for this "+what+", or does not know that they belong to it. "+
+				"Delete them first, or bring them in with terraform import.")
+	}
+	return len(rows) == 0
+}
+
 // OptionalString is null for "".
 func OptionalString(s string) types.String {
 	if s == "" {

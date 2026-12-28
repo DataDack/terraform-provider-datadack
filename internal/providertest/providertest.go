@@ -39,6 +39,40 @@ resource "datadack_security_group_rule" "one" {
   ` + fields + "\n}\n"
 }
 
+// VM is a small VM outside a VPC that also has these fields.
+func VM(fields string) string {
+	return VMWith(datadacktest.MachineSmall, datadacktest.ImageUbuntu2404, fields)
+}
+
+// VMWith is VM with another machine type and image.
+func VMWith(machineType, image, fields string) string {
+	return fmt.Sprintf(`
+resource "datadack_vm" "web" {
+  name              = "web"
+  machine_type      = %q
+  image_id          = %q
+  availability_zone = "ap-south-3a"
+  %s
+}
+`, machineType, image, fields)
+}
+
+// Only returns the id of the one resource of a kind.
+func Only(t *testing.T, s *datadacktest.Server, kind string) string {
+	t.Helper()
+	rows := s.All(kind)
+	if len(rows) != 1 {
+		t.Fatalf("%d of %s, want 1: %v", len(rows), kind, rows)
+	}
+	return rows[0]["id"].(string)
+}
+
+// Sent counts the requests since the last look whose method and path hold a
+// text.
+func Sent(s *datadacktest.Server, text string) int {
+	return strings.Count(strings.Join(s.Requests(), "\n"), text)
+}
+
 // Run applies the steps, then destroys everything and checks that nothing is
 // left. Tests run at the same time, so each needs its own fake.
 func Run(t *testing.T, s *datadacktest.Server, steps ...resource.TestStep) {
@@ -55,7 +89,7 @@ func RunWithKey(t *testing.T, s *datadacktest.Server, key string, steps ...resou
 		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"datadack": providerserver.NewProtocol6WithError(p)},
 		Steps:                    steps,
 		CheckDestroy: func(*terraform.State) error {
-			for _, kind := range []string{"vpc", "subnet", "group", "rule"} {
+			for _, kind := range []string{"vpc", "subnet", "group", "rule", "vm", "key", "ip", "disk", "snapshot"} {
 				if left := s.All(kind); len(left) > 0 {
 					return fmt.Errorf("left behind: %s %v", kind, left)
 				}

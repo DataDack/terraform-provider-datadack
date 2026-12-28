@@ -17,7 +17,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
+	"github.com/DataDack/terraform-provider-datadack/internal/service/compute"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/firewall"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/storage"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpc"
 )
 
@@ -119,8 +121,14 @@ func (p *datadackProvider) setting(d *diag.Diagnostics, name, env string, v type
 
 func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		compute.NewSSHKey,
+		compute.NewVM,
 		firewall.NewSecurityGroup,
 		firewall.NewSecurityGroupRule,
+		storage.NewDisk,
+		storage.NewDiskAttachment,
+		vpc.NewStaticIP,
+		vpc.NewStaticIPAttachment,
 		vpc.NewSubnet,
 		vpc.NewVPC,
 	}
@@ -128,7 +136,13 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 
 func (*datadackProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		compute.NewImageData,
+		compute.NewMachineTypesData,
+		compute.NewSSHKeyData,
+		compute.NewVMData,
 		firewall.NewSecurityGroupData,
+		storage.NewDiskData,
+		vpc.NewStaticIPData,
 		vpc.NewSubnetData,
 		vpc.NewVPCData,
 		vpc.NewZonesData,

@@ -11,7 +11,7 @@ resource "datadack_vpc" "main" {
 ```
 
 **Not released yet.** So far it covers VPCs, subnets, security groups and their
-rules. The pages in [docs](docs/index.md) describe every setting.
+rules, SSH keys, static IPs, disks and Linux VMs. The pages in [docs](docs/index.md) describe every setting.
 
 It works with Terraform 1.5 or newer and with OpenTofu.
 
@@ -22,7 +22,12 @@ It works with Terraform 1.5 or newer and with OpenTofu.
 - A security group made by Terraform starts without rules. In the console it
   would start with one that allows all outbound traffic.
 - `terraform destroy` does not delete a VPC that holds things Terraform did not
-  make. It lists them instead.
+  make, or a VM that has snapshots. It lists them instead.
+- VMs, disks and static IPs are billed monthly, and the first month is charged at
+  once. Creating and destroying a VM on one day costs a full month.
+- Terraform stops a running VM for a change only with `allow_stopping_vm = true`.
+  Attaching or detaching a static IP always restarts the VM, and the plan warns
+  about it.
 
 [CONTRIBUTING.md](CONTRIBUTING.md) explains how to add a resource. Licensed
 under [Apache 2.0](LICENSE).
