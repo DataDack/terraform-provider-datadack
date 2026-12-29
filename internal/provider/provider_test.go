@@ -121,6 +121,35 @@ func TestLostAnswers(t *testing.T) {
 	})
 }
 
+func TestLostAnswersOfGroupsAndLoadBalancers(t *testing.T) {
+	for example, paths := range map[string][]string{
+		"autoscaling_policy":     {"autoscaling/launchtemplates", "autoscaling"},
+		"load_balancer_listener": {"loadbalancer/targetgroups", "loadbalancer"},
+	} {
+		t.Run(example, func(t *testing.T) {
+			s := datadacktest.New(t)
+			for _, path := range paths {
+				for range 2 { // the thing itself, and what hangs off it
+					s.Inject(datadacktest.Fault{Method: http.MethodPost, Path: "/api/v1/compute/" + path, Lose: true})
+				}
+				s.Inject(datadacktest.Fault{Method: http.MethodDelete, Path: "/api/v1/compute/" + path, Lose: true})
+			}
+			config, err := os.ReadFile("../../examples/resources/datadack_" + example + "/resource.tf")
+			if err != nil {
+				t.Fatal(err)
+			}
+			pt.Run(t, s, resource.TestStep{Config: string(config), Check: func(*terraform.State) error {
+				for _, kind := range []string{"template", "asg", "policy", "vm", "lb", "tg"} {
+					if n := len(s.All(kind)); n > 1 {
+						return fmt.Errorf("%d of %s", n, kind)
+					}
+				}
+				return nil
+			}})
+		})
+	}
+}
+
 func TestDataSources(t *testing.T) {
 	s := datadacktest.New(t)
 	base := pt.VPC + `
@@ -188,6 +217,10 @@ func TestExamplesWork(t *testing.T) {
 	// Data sources find what the resources' examples made.
 	base := read("resources/datadack_vm/resource.tf") + read("resources/datadack_static_ip/resource.tf") + read("resources/datadack_disk/resource.tf")
 	for _, name := range folders("data-sources") {
+		base := base
+		if _, err := os.Stat("../../examples/resources/" + name); err == nil {
+			base = read("resources/" + name + "/resource.tf")
+		}
 		t.Run(name, func(t *testing.T) {
 			pt.Run(t, datadacktest.New(t), resource.TestStep{Config: base},
 				resource.TestStep{Config: base + strings.Replace(read("data-sources/"+name+"/data-source.tf"), `"datadack_image" "ubuntu"`, `"datadack_image" "looked_up"`, 1)})
