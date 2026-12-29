@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - 2026-12-30
+
+- A `datadack_launch_template` without `boot_disk_gb` can be created. It
+  failed with "Provider produced inconsistent result after apply". The size is
+  10 GB when it is left out.
+
 ## 0.2.0 - 2026-12-30
 
 - Auto scaling: resources for launch templates, groups, scaling policies and
