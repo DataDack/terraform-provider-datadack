@@ -59,7 +59,7 @@ resource "datadack_security_group" "web" {
 ### Optional
 
 - `billing_cycle` (String) How the VMs are billed: `hourly` (the default) or `monthly`. With `monthly` every VM that the group launches is charged for the month at once. Not every account may use hourly billing.
-- `boot_disk_gb` (Number) The boot disk's size in GB, at least 10. DataDack picks one when left out.
+- `boot_disk_gb` (Number) The boot disk's size in GB, at least 10. 10 by default.
 - `data_disks` (Attributes List) Extra disks that every VM is launched with. (see [below for nested schema](#nestedatt--data_disks))
 - `description` (String) What the template is for.
 - `machine_type` (String) The machine type's name, such as `dd.compute.8`. It may be left to the group's `machine_types`.

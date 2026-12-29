@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -121,7 +122,7 @@ func (*templateResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"ssh_key_id":         schema.StringAttribute{MarkdownDescription: "The SSH key that can sign in to the VMs.", Optional: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
 			"security_group_ids": fw.OptionalSet("The security groups of the VMs, from the VPC of the group's subnets."),
 			"user_data":          schema.StringAttribute{MarkdownDescription: "A script or cloud-config that runs at a VM's first start.", Optional: true, Validators: []validator.String{stringvalidator.LengthAtLeast(1)}},
-			"boot_disk_gb":       schema.Int64Attribute{MarkdownDescription: "The boot disk's size in GB, at least 10. DataDack picks one when left out.", Optional: true, Validators: []validator.Int64{int64validator.AtLeast(10)}},
+			"boot_disk_gb":       schema.Int64Attribute{MarkdownDescription: "The boot disk's size in GB, at least 10. 10 by default.", Optional: true, Computed: true, Default: int64default.StaticInt64(10), Validators: []validator.Int64{int64validator.AtLeast(10)}},
 			"data_disks": schema.ListNestedAttribute{
 				MarkdownDescription: "Extra disks that every VM is launched with.", Optional: true, Validators: []validator.List{listvalidator.SizeAtLeast(1)},
 				NestedObject: schema.NestedAttributeObject{Attributes: map[string]schema.Attribute{

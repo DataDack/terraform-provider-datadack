@@ -84,14 +84,14 @@ resource "datadack_security_group" "web" {
   data_disks = [{ size_gb = 20 }, { size_gb = 30, delete_with_vm = false }]`)
 	var id string
 	pt.Run(t, s,
-		resource.TestStep{Config: templateWith(small), Check: pt.All(pt.Value(template, "version", "1"), pt.Value(template, "billing_cycle", "hourly"), pt.Value(template, "public_ip_type", "none"),
+		resource.TestStep{Config: templateWith(small), Check: pt.All(pt.Value(template, "version", "1"), pt.Value(template, "boot_disk_gb", "10"), pt.Value(template, "billing_cycle", "hourly"), pt.Value(template, "public_ip_type", "none"),
 			func(st *terraform.State) error {
 				id = st.RootModule().Resources[template].Primary.ID
 				return nil
 			})},
 		// A change is a new version, and the id stays.
 		resource.TestStep{Config: full, ConfigPlanChecks: pt.Will(template, plancheck.ResourceActionUpdate),
-			Check: pt.All(pt.Value(template, "version", "2"), pt.Value(template, "data_disks.0.delete_with_vm", "true"), pt.Value(template, "data_disks.1.delete_with_vm", "false"),
+			Check: pt.All(pt.Value(template, "version", "2"), pt.Value(template, "boot_disk_gb", "40"), pt.Value(template, "data_disks.0.delete_with_vm", "true"), pt.Value(template, "data_disks.1.delete_with_vm", "false"),
 				func(st *terraform.State) error { return resource.TestCheckResourceAttr(template, "id", id)(st) },
 				func(*terraform.State) error {
 					for _, v := range s.All("template") {
@@ -110,7 +110,7 @@ data "datadack_launch_template" "x" {
 		// Version 1, whose id Terraform knows, is deleted in the console.
 		resource.TestStep{Config: full, PreConfig: func() { s.Drop("template", id) }, Check: pt.Value(template, "version", "2")},
 		// Everything optional can go again. The machine type may be the group's.
-		resource.TestStep{Config: templateWith(""), Check: pt.All(pt.Value(template, "version", "3"), resource.TestCheckNoResourceAttr(template, "machine_type"), resource.TestCheckNoResourceAttr(template, "data_disks"))},
+		resource.TestStep{Config: templateWith(""), Check: pt.All(pt.Value(template, "version", "3"), pt.Value(template, "boot_disk_gb", "10"), resource.TestCheckNoResourceAttr(template, "machine_type"), resource.TestCheckNoResourceAttr(template, "data_disks"))},
 		// It is deleted, and somebody makes another one with its name.
 		resource.TestStep{Config: templateWith(""), PlanOnly: true, ExpectNonEmptyPlan: true, PreConfig: func() {
 			row := s.All("template")[0]
