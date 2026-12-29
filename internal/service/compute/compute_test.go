@@ -29,12 +29,10 @@ func TestSSHKey(t *testing.T) {
 		resource.TestStep{Config: key("me", "not a key"), ExpectError: pt.Matches("must be a public key")},
 		resource.TestStep{Config: key("me", "ssh-ed25519 AAAA me"), Check: resource.TestCheckResourceAttrSet("datadack_ssh_key.me", "fingerprint")},
 		imports("datadack_ssh_key.me"),
-		// Only the name or comment: replacing would delete the key and fail.
-		resource.TestStep{Config: key("you", "ssh-ed25519 AAAA me"), ExpectError: pt.Matches("name and comment of an SSH key cannot change")},
-		resource.TestStep{Config: key("me", "ssh-ed25519 AAAA you"), ExpectError: pt.Matches("name and comment of an SSH key cannot change")},
-		resource.TestStep{Config: key("me", "ssh-ed25519 BBBB me"), ConfigPlanChecks: pt.Will("datadack_ssh_key.me", plancheck.ResourceActionReplace)},
-		// AAAA was deleted a step ago.
-		resource.TestStep{Config: key("me", "ssh-ed25519 AAAA me"), ExpectError: pt.Matches("has had this key before")},
+		// A new name deletes the key and saves the same one again.
+		resource.TestStep{Config: key("you", "ssh-ed25519 AAAA me"), ConfigPlanChecks: pt.Will("datadack_ssh_key.me", plancheck.ResourceActionReplace),
+			Check: pt.Value("datadack_ssh_key.me", "name", "you")},
+		resource.TestStep{Config: key("you", "ssh-ed25519 BBBB me"), ConfigPlanChecks: pt.Will("datadack_ssh_key.me", plancheck.ResourceActionReplace)},
 	)
 }
 
@@ -43,7 +41,7 @@ func TestSSHKeyThatExists(t *testing.T) {
 	config := key("me", "ssh-ed25519 AAAA me")
 	pt.Run(t, s,
 		resource.TestStep{Config: config},
-		resource.TestStep{Config: config + strings.Replace(key("copy", "ssh-ed25519 AAAA other"), `"me"`, `"copy"`, 1), ExpectError: pt.Matches(`under the name "me"`)},
+		resource.TestStep{Config: config + strings.Replace(key("copy", "ssh-ed25519 AAAA other"), `"me"`, `"copy"`, 1), ExpectError: pt.Matches(`already saved in the account as "me"`)},
 	)
 }
 

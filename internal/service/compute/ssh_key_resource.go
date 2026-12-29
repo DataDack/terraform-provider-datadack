@@ -4,10 +4,7 @@ package compute
 
 import (
 	"context"
-	"errors"
-	"net/http"
 	"regexp"
-	"strings"
 
 	datadack "github.com/DataDack/datadack-go"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -24,10 +21,7 @@ type sshKeyResource struct{ fw.WithClient }
 // NewSSHKey is the datadack_ssh_key resource.
 func NewSSHKey() resource.Resource { return &sshKeyResource{} }
 
-var (
-	_ fw.Resource                     = (*sshKeyResource)(nil)
-	_ resource.ResourceWithModifyPlan = (*sshKeyResource)(nil)
-)
+var _ fw.Resource = (*sshKeyResource)(nil)
 
 type sshKeyModel struct {
 	ID          types.String `tfsdk:"id"`
@@ -54,9 +48,9 @@ var publicKey = regexp.MustCompile(`^(ssh-|ecdsa-|sk-)[^\s]+ [^\s]+`)
 func (*sshKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A public SSH key that Linux VMs can be created with.\n\n" +
-			"~> **An account can save a key only once, ever.** DataDack refuses a key that was deleted from the account before. " +
-			"So a key's name cannot change, and after `terraform destroy` you need a new key. " +
-			"For a key that you want to keep, use the `datadack_ssh_key` data source instead.",
+			"An account can hold a key only once. For one that it has already, use the `datadack_ssh_key` data source or import it.\n\n" +
+			"~> **Changing a key replaces every `datadack_vm` that uses it**, also when only the name or the comment changes, because the new key has a new id. " +
+			"To keep those VMs, add `lifecycle { ignore_changes = [ssh_key_id] }` to them.",
 		Attributes: map[string]schema.Attribute{
 			"id":   fw.ID(),
 			"name": fw.Fixed("The key's name, 2 to 100 characters.", fw.NameRules()...),
@@ -67,30 +61,6 @@ func (*sshKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp 
 	}
 }
 
-// material is the part of a key that DataDack tells keys apart by.
-func material(key string) string {
-	if parts := strings.Fields(key); len(parts) > 1 {
-		return parts[1]
-	}
-	return key
-}
-
-// ModifyPlan stops a replacement that would delete the key and then fail to
-// save it again.
-func (r *sshKeyResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
-	if !fw.Replaces(ctx, r, req) {
-		return
-	}
-	var plan, state sshKeyModel
-	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
-	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
-	if !resp.Diagnostics.HasError() && !plan.PublicKey.IsUnknown() && material(plan.PublicKey.ValueString()) == material(state.PublicKey.ValueString()) {
-		resp.Diagnostics.AddError("The name and comment of an SSH key cannot change",
-			"Terraform would have to delete the key and save it again, and DataDack refuses a key that the account had before. "+
-				"Keep the name "+state.Name.String()+" and the same comment, or use a new key.")
-	}
-}
-
 func (r *sshKeyResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var m sshKeyModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
@@ -98,17 +68,9 @@ func (r *sshKeyResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 	v, err := r.Client.SSHKeys.Create(ctx, datadack.SSHKeyCreate{Name: m.Name.ValueString(), PublicKey: m.PublicKey.ValueString()})
-	var ae *datadack.Error
-	if errors.As(err, &ae) && ae.Status == http.StatusInternalServerError {
-		detail := err.Error() + "\n\nThis is what DataDack answers when the account has had this key before, even if it was deleted. Use a new key."
-		if rows, listErr := r.Client.SSHKeys.List(ctx); listErr == nil {
-			for _, k := range rows {
-				if material(k.PublicKey) == material(m.PublicKey.ValueString()) {
-					detail = "The account has this key already, under the name \"" + k.Name + "\". To manage it here, import it with the id\n\n  " + k.ID
-				}
-			}
-		}
-		resp.Diagnostics.AddError("Could not create the SSH key", detail)
+	if datadack.IsConflict(err) {
+		resp.Diagnostics.AddError("The account has this SSH key already", err.Error()+
+			"\n\nImport it with the id in the message, or use the datadack_ssh_key data source.")
 		return
 	}
 	if err != nil {
