@@ -4,7 +4,7 @@ page_title: "datadack_vm Resource - DataDack"
 subcategory: ""
 description: |-
   A Linux virtual machine.
-  ~> VMs are billed monthly. The full month is charged from the wallet when the VM first runs, also when you destroy it the same day. This provider has no hourly billing, because an hourly VM cannot be deleted before its billing month ends.
+  ~> VMs are billed monthly unless you set billing_cycle. The full month is charged from the wallet when the VM first runs, also when you destroy it the same day. With hourly you accept DataDack's rule that the VM stays until its billing month ends, so terraform destroy may be refused before that. DataDack support can delete it earlier.
   Changing machine_type or boot_disk_gb needs the VM stopped, and so does adding or removing its public address. Terraform stops and starts it only with allow_stopping_vm = true.
   terraform destroy deletes the boot disk with the VM. It stops when the VM has snapshots, or disks that would be deleted with it, and lists them.
   Replacing a VM that has a data disk: DataDack keeps a disk's data on the host of the VM it was last attached to, and does not delete that VM while the disk exists. Set lifecycle { create_before_destroy = true } on the VM, so that the disk moves to the new VM first.
@@ -15,7 +15,7 @@ description: |-
 
 A Linux virtual machine.
 
-~> **VMs are billed monthly.** The full month is charged from the wallet when the VM first runs, also when you destroy it the same day. This provider has no hourly billing, because an hourly VM cannot be deleted before its billing month ends.
+~> **VMs are billed monthly unless you set `billing_cycle`.** The full month is charged from the wallet when the VM first runs, also when you destroy it the same day. With `hourly` you accept DataDack's rule that the VM stays until its billing month ends, so `terraform destroy` may be refused before that. DataDack support can delete it earlier.
 
 Changing `machine_type` or `boot_disk_gb` needs the VM stopped, and so does adding or removing its public address. Terraform stops and starts it only with `allow_stopping_vm = true`.
 
@@ -105,6 +105,7 @@ output "address" {
 
 - `allow_stopping_vm` (Boolean) Lets Terraform stop the VM and start it again to change its machine type, boot disk or public address. Without it such a change is an error, unless the VM is stopped already.
 - `availability_zone` (String) The zone's code, such as `ap-south-3a`. The subnet's when left out. Changing it replaces the resource.
+- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. Changing it also moves the disks and static IPs attached to the VM. Going to `monthly` charges a month at once, and going to `hourly` gives back what is left of the month. DataDack does not report the billing, so Terraform does not notice a change made in the console.
 - `boot_disk_gb` (Number) The boot disk's size in GB, at least 10. 30 by default, which every VM's price includes. It can only grow.
 - `description` (String) What the VM is for. DataDack can replace a description but not empty it, so removing this line keeps the last one.
 - `private_ip` (String) The VM's address in the subnet. DataDack picks one when left out. Changing it replaces the resource.

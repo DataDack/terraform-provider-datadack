@@ -32,7 +32,7 @@ func (*staticIPData) Schema(_ context.Context, _ datasource.SchemaRequest, resp 
 }
 
 func (d *staticIPData) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var m staticIPModel
+	var m staticIPFields
 	resp.Diagnostics.Append(req.Config.Get(ctx, &m)...)
 	if resp.Diagnostics.HasError() {
 		return

@@ -8,3 +8,4 @@
 - Resources and lookups for SSH keys, static IPs, disks and Linux VMs, and
   resources that attach static IPs and disks to VMs.
 - Lookups for images and machine types.
+- Hourly billing for VMs, disks and static IPs.

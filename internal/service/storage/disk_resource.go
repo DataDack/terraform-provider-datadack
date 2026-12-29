@@ -38,7 +38,8 @@ type diskFields struct {
 
 type diskModel struct {
 	diskFields
-	AllowStopping types.Bool `tfsdk:"allow_stopping_vm"`
+	AllowStopping types.Bool   `tfsdk:"allow_stopping_vm"`
+	BillingCycle  types.String `tfsdk:"billing_cycle"`
 }
 
 func (m *diskFields) from(v *datadack.Disk) {
@@ -55,13 +56,13 @@ func (*diskResource) Metadata(_ context.Context, req resource.MetadataRequest, r
 }
 
 func (*diskResource) Updatable() []string {
-	return []string{"name", "description", "size_gb", "allow_stopping_vm"}
+	return []string{"name", "description", "size_gb", "allow_stopping_vm", "billing_cycle"}
 }
 
 func (*diskResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A data disk. Attach it to a VM with `datadack_disk_attachment`.\n\n" +
-			"~> **Disks are billed monthly.** The full month is charged from the wallet when the disk is created.\n\n" +
+			"~> **Disks are billed monthly unless you set `billing_cycle`.** The full month is charged from the wallet when the disk is created.\n\n" +
 			"A disk that was attached before can grow only while it is attached to a stopped VM.",
 		Attributes: map[string]schema.Attribute{
 			"id":          fw.ID(),
@@ -75,6 +76,7 @@ func (*diskResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *r
 			"availability_zone": fw.Fixed("The zone's code, such as `ap-south-3a`. It must be the VM's."),
 			"region":            fw.Computed("The region's code."),
 			"allow_stopping_vm": fw.AllowStopping("the size of a disk that is attached to it"),
+			"billing_cycle":     fw.BillingCycle("It cannot be changed later. A disk that is attached to a VM is billed like the VM."),
 		},
 	}
 }
@@ -86,6 +88,7 @@ func (r *diskResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRe
 	var plan, state diskModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	fw.KeepBilling(&resp.Diagnostics, plan.BillingCycle, state.BillingCycle, "disk")
 	if resp.Diagnostics.HasError() || !fw.Changed(plan.SizeGB, state.SizeGB) {
 		return
 	}
@@ -117,7 +120,7 @@ func (r *diskResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 	v, err := r.Client.Disks.Create(ctx, datadack.DiskCreate{
 		Name: m.Name.ValueString(), Description: m.Description.ValueString(), SizeGB: int(m.SizeGB.ValueInt64()),
-		Region: zone.RegionCode, Zone: zone.Code, BillingCycle: datadack.BillingMonthly,
+		Region: zone.RegionCode, Zone: zone.Code, BillingCycle: fw.NewBilling(m.BillingCycle),
 	})
 	if err != nil {
 		fw.AddError(&resp.Diagnostics, "create the disk", err)

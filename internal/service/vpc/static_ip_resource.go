@@ -17,16 +17,25 @@ type staticIPResource struct{ fw.WithClient }
 // NewStaticIP is the datadack_static_ip resource.
 func NewStaticIP() resource.Resource { return &staticIPResource{} }
 
-var _ fw.Resource = (*staticIPResource)(nil)
+var (
+	_ fw.Resource                     = (*staticIPResource)(nil)
+	_ resource.ResourceWithModifyPlan = (*staticIPResource)(nil)
+)
 
-type staticIPModel struct {
+// staticIPFields are the fields that the resource and the data source share.
+type staticIPFields struct {
 	ID        types.String `tfsdk:"id"`
 	Name      types.String `tfsdk:"name"`
 	Region    types.String `tfsdk:"region"`
 	IPAddress types.String `tfsdk:"ip_address"`
 }
 
-func (m *staticIPModel) from(v *datadack.StaticIP) {
+type staticIPModel struct {
+	staticIPFields
+	BillingCycle types.String `tfsdk:"billing_cycle"`
+}
+
+func (m *staticIPFields) from(v *datadack.StaticIP) {
 	m.ID = types.StringValue(v.ID)
 	m.Name = types.StringValue(v.Name)
 	if v.Region != "" { // an address that fits every region has none
@@ -39,20 +48,31 @@ func (*staticIPResource) Metadata(_ context.Context, req resource.MetadataReques
 	resp.TypeName = req.ProviderTypeName + "_static_ip"
 }
 
-func (*staticIPResource) Updatable() []string { return nil }
+func (*staticIPResource) Updatable() []string { return []string{"billing_cycle"} }
 
 func (*staticIPResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A public IPv4 address that your account keeps until you delete it. Give it to a VM with `datadack_static_ip_attachment`.\n\n" +
-			"~> **Static IPs are billed monthly.** The full month is charged from the wallet when the address is created. " +
+			"~> **Static IPs are billed monthly unless you set `billing_cycle`.** The full month is charged from the wallet when the address is created. " +
 			"Destroying it gives the address back, and you cannot get the same one again.",
 		Attributes: map[string]schema.Attribute{
-			"id":         fw.ID(),
-			"name":       fw.Fixed("The address's name, 2 to 100 characters.", fw.NameRules()...),
-			"region":     fw.Fixed("The region's code, such as `ap-south-3`."),
-			"ip_address": fw.Computed("The address."),
+			"id":            fw.ID(),
+			"name":          fw.Fixed("The address's name, 2 to 100 characters.", fw.NameRules()...),
+			"region":        fw.Fixed("The region's code, such as `ap-south-3`."),
+			"ip_address":    fw.Computed("The address."),
+			"billing_cycle": fw.BillingCycle("It cannot be changed later. An address that is attached to a VM is billed like the VM."),
 		},
 	}
+}
+
+func (r *staticIPResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() || req.State.Raw.IsNull() || fw.Replaces(ctx, r, req) {
+		return
+	}
+	var plan, state staticIPModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
+	fw.KeepBilling(&resp.Diagnostics, plan.BillingCycle, state.BillingCycle, "static IP")
 }
 
 func (r *staticIPResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
@@ -62,7 +82,7 @@ func (r *staticIPResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 	v, err := r.Client.StaticIPs.Create(ctx, datadack.StaticIPCreate{
-		Name: m.Name.ValueString(), Region: m.Region.ValueString(), BillingCycle: datadack.BillingMonthly,
+		Name: m.Name.ValueString(), Region: m.Region.ValueString(), BillingCycle: fw.NewBilling(m.BillingCycle),
 	})
 	if err != nil {
 		fw.AddError(&resp.Diagnostics, "create the static IP", err)
@@ -91,8 +111,13 @@ func (r *staticIPResource) Read(ctx context.Context, req resource.ReadRequest, r
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Update is never called: every field replaces the address.
-func (*staticIPResource) Update(context.Context, resource.UpdateRequest, *resource.UpdateResponse) {}
+// Update runs only when billing_cycle was taken out of the files, which changes
+// nothing in DataDack.
+func (*staticIPResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var m staticIPModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+}
 
 func (r *staticIPResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var m staticIPModel

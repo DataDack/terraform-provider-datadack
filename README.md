@@ -23,8 +23,10 @@ It works with Terraform 1.5 or newer and with OpenTofu.
   would start with one that allows all outbound traffic.
 - `terraform destroy` does not delete a VPC that holds things Terraform did not
   make, or a VM that has snapshots. It lists them instead.
-- VMs, disks and static IPs are billed monthly, and the first month is charged at
-  once. Creating and destroying a VM on one day costs a full month.
+- VMs, disks and static IPs are billed monthly unless `billing_cycle = "hourly"`,
+  and the first month is charged at once. Creating and destroying a VM on one day
+  costs a full month. DataDack's rule for hourly VMs is that they stay until their
+  billing month ends, so destroying one earlier may be refused.
 - Terraform stops a running VM for a change only with `allow_stopping_vm = true`.
   Attaching or detaching a static IP always restarts the VM, and the plan warns
   about it.
