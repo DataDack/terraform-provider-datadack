@@ -64,6 +64,21 @@ func TestDisk(t *testing.T) {
 	)
 }
 
+func TestDiskBilling(t *testing.T) {
+	s := datadacktest.New(t)
+	hourly := func(*terraform.State) error {
+		if got := s.All("disk")[0]["billing_cycle"]; got != "hourly" {
+			return fmt.Errorf("billing is %v", got)
+		}
+		return nil
+	}
+	pt.Run(t, s,
+		resource.TestStep{Config: data(10, `billing_cycle = "hourly"`), Check: hourly},
+		resource.TestStep{Config: data(10, `billing_cycle = "monthly"`), ExpectError: pt.Matches("The billing cannot be changed here")},
+		resource.TestStep{Config: data(10, ""), ConfigPlanChecks: pt.Will(disk, plancheck.ResourceActionUpdate), Check: hourly},
+	)
+}
+
 func TestGrowAnAttachedDisk(t *testing.T) {
 	s := datadacktest.New(t)
 	base := pt.VM("") + attach

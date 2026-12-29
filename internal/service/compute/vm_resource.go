@@ -62,6 +62,7 @@ type vmFields struct {
 type vmModel struct {
 	vmFields
 	AllowStopping types.Bool     `tfsdk:"allow_stopping_vm"`
+	BillingCycle  types.String   `tfsdk:"billing_cycle"`
 	Timeouts      timeouts.Value `tfsdk:"timeouts"`
 }
 
@@ -124,7 +125,7 @@ func (*vmResource) Metadata(_ context.Context, req resource.MetadataRequest, res
 
 func (*vmResource) Updatable() []string {
 	return []string{"name", "description", "machine_type", "security_group_ids", "boot_disk_gb", "public_ip_type",
-		"termination_protection", "allow_stopping_vm", "timeouts"}
+		"termination_protection", "allow_stopping_vm", "billing_cycle", "timeouts"}
 }
 
 func (*vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -138,8 +139,9 @@ func (*vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *r
 	}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A Linux virtual machine.\n\n" +
-			"~> **VMs are billed monthly.** The full month is charged from the wallet when the VM first runs, " +
-			"also when you destroy it the same day. This provider has no hourly billing, because an hourly VM cannot be deleted before its billing month ends.\n\n" +
+			"~> **VMs are billed monthly unless you set `billing_cycle`.** The full month is charged from the wallet when the VM first runs, " +
+			"also when you destroy it the same day. With `hourly` you accept DataDack's rule that the VM stays until its billing month ends, " +
+			"so `terraform destroy` may be refused before that. DataDack support can delete it earlier.\n\n" +
 			"Changing `machine_type` or `boot_disk_gb` needs the VM stopped, and so does adding or removing its public address. " +
 			"Terraform stops and starts it only with `allow_stopping_vm = true`.\n\n" +
 			"`terraform destroy` deletes the boot disk with the VM. It stops when the VM has snapshots, or disks that would be deleted with it, and lists them.\n\n" +
@@ -191,11 +193,13 @@ func (*vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *r
 			},
 			"resource_group_id": fw.OptionalFixed("The resource group the VM belongs to."),
 			"allow_stopping_vm": fw.AllowStopping("its machine type, boot disk or public address"),
-			"region":            fw.Computed("The region's code."),
-			"vpc_id":            fw.Computed("The VPC the subnet is in."),
-			"public_ip":         schema.StringAttribute{MarkdownDescription: "The VM's public address. Empty when it has none.", Computed: true},
-			"hostname":          fw.Computed("The name the VM calls itself. DataDack picks it."),
-			"timeouts":          fw.TimeoutsWithUpdate(ctx),
+			"billing_cycle": fw.BillingCycle("Changing it also moves the disks and static IPs attached to the VM. " +
+				"Going to `monthly` charges a month at once, and going to `hourly` gives back what is left of the month."),
+			"region":    fw.Computed("The region's code."),
+			"vpc_id":    fw.Computed("The VPC the subnet is in."),
+			"public_ip": schema.StringAttribute{MarkdownDescription: "The VM's public address. Empty when it has none.", Computed: true},
+			"hostname":  fw.Computed("The name the VM calls itself. DataDack picks it."),
+			"timeouts":  fw.TimeoutsWithUpdate(ctx),
 		},
 	}
 }
@@ -235,6 +239,10 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 		if _, err := r.Client.Catalog.MachineTypeByName(ctx, plan.MachineType.ValueString()); err != nil {
 			resp.Diagnostics.AddAttributeError(path.Root("machine_type"), "Unknown machine type", err.Error())
 		}
+	}
+	if plan.BillingCycle.ValueString() == datadack.BillingHourly && (!update || fw.SetsBilling(plan.BillingCycle, state.BillingCycle)) {
+		resp.Diagnostics.AddAttributeWarning(path.Root("billing_cycle"), "An hourly VM may have to stay until its billing month ends",
+			"That is DataDack's rule for hourly VMs, and applying this plan accepts it. DataDack support can delete the VM earlier.")
 	}
 	if !update || resp.Diagnostics.HasError() {
 		return
@@ -301,7 +309,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		ImageID: m.ImageID.ValueString(), SubnetID: m.SubnetID.ValueString(), SecurityGroupIDs: groupIDs(m.SecurityGroupIDs),
 		SSHKeyID: m.SSHKeyID.ValueString(), ResourceGroupID: m.ResourceGroupID.ValueString(), UserData: m.UserData.ValueString(),
 		PrivateIP: m.PrivateIP.ValueString(), BootDiskGB: int(m.BootDiskGB.ValueInt64()), PublicIP: m.PublicIPType.ValueString(),
-		TerminationProtection: m.TerminationProtection.ValueBool(),
+		TerminationProtection: m.TerminationProtection.ValueBool(), BillingCycle: fw.NewBilling(m.BillingCycle),
 	})
 	if err != nil {
 		fail(err)
@@ -381,6 +389,11 @@ func (r *vmResource) update(ctx context.Context, m, old *vmModel) error {
 	}
 	if fw.Changed(m.SecurityGroupIDs, old.SecurityGroupIDs) {
 		if err := vms.SetSecurityGroups(ctx, id, groupIDs(m.SecurityGroupIDs)); err != nil {
+			return err
+		}
+	}
+	if fw.SetsBilling(m.BillingCycle, old.BillingCycle) {
+		if err := vms.SetBillingCycle(ctx, id, m.BillingCycle.ValueString()); err != nil {
 			return err
 		}
 	}

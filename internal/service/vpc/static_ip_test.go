@@ -2,6 +2,7 @@ package vpc_test
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/DataDack/datadack-go/datadacktest"
@@ -48,6 +49,22 @@ func TestStaticIP(t *testing.T) {
 		resource.TestStep{Config: address + pt.VMWith(datadacktest.MachineLarge, datadacktest.ImageUbuntu2404, "allow_stopping_vm = true") + give,
 			ConfigPlanChecks: pt.Will("datadack_vm.web", plancheck.ResourceActionUpdate), Check: running},
 		resource.TestStep{Config: address + pt.VMWith(datadacktest.MachineLarge, datadacktest.ImageUbuntu2404, ""), Check: running},
+	)
+}
+
+func TestStaticIPBilling(t *testing.T) {
+	s := datadacktest.New(t)
+	with := func(line string) string { return strings.Replace(address, "{\n", "{\n"+line+"\n", 1) }
+	hourly := func(*terraform.State) error {
+		if got := s.All("ip")[0]["billing_cycle"]; got != "hourly" {
+			return fmt.Errorf("billing is %v", got)
+		}
+		return nil
+	}
+	pt.Run(t, s,
+		resource.TestStep{Config: with(`billing_cycle = "hourly"`), Check: hourly},
+		resource.TestStep{Config: with(`billing_cycle = "monthly"`), ExpectError: pt.Matches("The billing cannot be changed here")},
+		resource.TestStep{Config: address, ConfigPlanChecks: pt.Will("datadack_static_ip.web", plancheck.ResourceActionUpdate), Check: hourly},
 	)
 }
 

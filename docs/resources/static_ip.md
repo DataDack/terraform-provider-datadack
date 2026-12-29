@@ -4,14 +4,14 @@ page_title: "datadack_static_ip Resource - DataDack"
 subcategory: ""
 description: |-
   A public IPv4 address that your account keeps until you delete it. Give it to a VM with datadack_static_ip_attachment.
-  ~> Static IPs are billed monthly. The full month is charged from the wallet when the address is created. Destroying it gives the address back, and you cannot get the same one again.
+  ~> Static IPs are billed monthly unless you set billing_cycle. The full month is charged from the wallet when the address is created. Destroying it gives the address back, and you cannot get the same one again.
 ---
 
 # datadack_static_ip (Resource)
 
 A public IPv4 address that your account keeps until you delete it. Give it to a VM with `datadack_static_ip_attachment`.
 
-~> **Static IPs are billed monthly.** The full month is charged from the wallet when the address is created. Destroying it gives the address back, and you cannot get the same one again.
+~> **Static IPs are billed monthly unless you set `billing_cycle`.** The full month is charged from the wallet when the address is created. Destroying it gives the address back, and you cannot get the same one again.
 
 ## Example Usage
 
@@ -29,6 +29,10 @@ resource "datadack_static_ip" "web" {
 
 - `name` (String) The address's name, 2 to 100 characters. Changing it replaces the resource.
 - `region` (String) The region's code, such as `ap-south-3`. Changing it replaces the resource.
+
+### Optional
+
+- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. It cannot be changed later. An address that is attached to a VM is billed like the VM. DataDack does not report the billing, so Terraform does not notice a change made in the console.
 
 ### Read-Only
 
