@@ -75,7 +75,8 @@ func TestDiskBilling(t *testing.T) {
 	pt.Run(t, s,
 		resource.TestStep{Config: data(10, `billing_cycle = "hourly"`), Check: hourly},
 		resource.TestStep{Config: data(10, `billing_cycle = "monthly"`), ExpectError: pt.Matches("The billing cannot be changed here")},
-		resource.TestStep{Config: data(10, ""), ConfigPlanChecks: pt.Will(disk, plancheck.ResourceActionUpdate), Check: hourly},
+		resource.TestStep{ResourceName: disk, ImportState: true, ImportStateVerify: true},
+		resource.TestStep{Config: data(10, ""), ConfigPlanChecks: pt.Will(disk, plancheck.ResourceActionNoop), Check: hourly},
 	)
 }
 

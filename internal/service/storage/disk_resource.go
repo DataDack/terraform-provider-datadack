@@ -127,6 +127,7 @@ func (r *diskResource) Create(ctx context.Context, req resource.CreateRequest, r
 		return
 	}
 	m.from(v)
+	m.BillingCycle = types.StringValue(fw.NewBilling(m.BillingCycle))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
@@ -146,6 +147,7 @@ func (r *diskResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 		return
 	}
 	m.from(v)
+	fw.ReadBilling(ctx, r.Client, v.ID, &m.BillingCycle)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
@@ -166,6 +168,9 @@ func (r *diskResource) Update(ctx context.Context, req resource.UpdateRequest, r
 		return
 	}
 	m.from(v)
+	if m.BillingCycle.IsUnknown() {
+		fw.ReadBilling(ctx, r.Client, v.ID, &m.BillingCycle)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 

@@ -64,7 +64,8 @@ func TestStaticIPBilling(t *testing.T) {
 	pt.Run(t, s,
 		resource.TestStep{Config: with(`billing_cycle = "hourly"`), Check: hourly},
 		resource.TestStep{Config: with(`billing_cycle = "monthly"`), ExpectError: pt.Matches("The billing cannot be changed here")},
-		resource.TestStep{Config: address, ConfigPlanChecks: pt.Will("datadack_static_ip.web", plancheck.ResourceActionUpdate), Check: hourly},
+		resource.TestStep{ResourceName: "datadack_static_ip.web", ImportState: true, ImportStateVerify: true},
+		resource.TestStep{Config: address, ConfigPlanChecks: pt.Will("datadack_static_ip.web", plancheck.ResourceActionNoop), Check: hourly},
 	)
 }
 

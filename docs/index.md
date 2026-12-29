@@ -33,3 +33,4 @@ provider "datadack" {}
 - `access_key` (String, Sensitive) A DataDack access key. Set the environment variable `DATADACK_ACCESS_KEY` instead of writing the key in a file.
 - `account_id` (String) The account to work in, or `DATADACK_ACCOUNT_ID`. Needed only when the key's owner belongs to several accounts.
 - `endpoint` (String) The API's address, or `DATADACK_ENDPOINT`. `https://console.datadack.cloud` by default.
+- `profile` (String) A sign-in saved on this computer with `ddc login --profile NAME`, or `DATADACK_PROFILE`. It needs the [DataDack CLI](https://github.com/DataDack/cli) 0.3.4 or newer, and takes the account and the address from the profile. `DATADACK_ACCESS_KEY` is ignored when this is set here.
