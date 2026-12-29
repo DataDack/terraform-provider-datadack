@@ -1,7 +1,7 @@
 dario.cat/mergo v1.0.0 h1:AGCNq9Evsj31mOgNPcLyXc+4PNABt905YmuqPYYpBWk=
 dario.cat/mergo v1.0.0/go.mod h1:uNxQE+84aUszobStD9th8a29P2fMDhsBdgRYvZOxGmk=
-github.com/DataDack/datadack-go v0.1.0 h1:RmYvD6D7doaPoF2o4e4WQ+W5WGRG2OGPUBl6D0QJ0rI=
-github.com/DataDack/datadack-go v0.1.0/go.mod h1:ekm1m2s+PZ+kgd1EBP+zqgqCL3zpRK33pgza08sMxQw=
+github.com/DataDack/datadack-go v0.1.1 h1:Ys0z99nQaWg3f44eOdc/iosvGJr7AI/pXv0b+kBI1/k=
+github.com/DataDack/datadack-go v0.1.1/go.mod h1:ekm1m2s+PZ+kgd1EBP+zqgqCL3zpRK33pgza08sMxQw=
 github.com/Microsoft/go-winio v0.6.2 h1:F2VQgta7ecxGYO8k3ZZz3RS8fVIXVxONVUPlNERoyfY=
 github.com/Microsoft/go-winio v0.6.2/go.mod h1:yd8OoFMLzJbo9gZq8j5qaps8bJ9aShtEA8Ipt1oGCvU=
 github.com/ProtonMail/go-crypto v1.4.1 h1:9RfcZHqEQUvP8RzecWEUafnZVtEvrBVL9BiF67IQOfM=
