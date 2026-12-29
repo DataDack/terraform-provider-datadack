@@ -4,14 +4,17 @@ page_title: "datadack_ssh_key Resource - DataDack"
 subcategory: ""
 description: |-
   A public SSH key that Linux VMs can be created with.
-  ~> An account can save a key only once, ever. DataDack refuses a key that was deleted from the account before. So a key's name cannot change, and after terraform destroy you need a new key. For a key that you want to keep, use the datadack_ssh_key data source instead.
+  An account can hold a key only once. For one that it has already, use the datadack_ssh_key data source or import it.
+  ~> Changing a key replaces every datadack_vm that uses it, also when only the name or the comment changes, because the new key has a new id. To keep those VMs, add lifecycle { ignore_changes = [ssh_key_id] } to them.
 ---
 
 # datadack_ssh_key (Resource)
 
 A public SSH key that Linux VMs can be created with.
 
-~> **An account can save a key only once, ever.** DataDack refuses a key that was deleted from the account before. So a key's name cannot change, and after `terraform destroy` you need a new key. For a key that you want to keep, use the `datadack_ssh_key` data source instead.
+An account can hold a key only once. For one that it has already, use the `datadack_ssh_key` data source or import it.
+
+~> **Changing a key replaces every `datadack_vm` that uses it**, also when only the name or the comment changes, because the new key has a new id. To keep those VMs, add `lifecycle { ignore_changes = [ssh_key_id] }` to them.
 
 ## Example Usage
 
