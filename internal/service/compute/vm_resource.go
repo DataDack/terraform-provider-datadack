@@ -72,22 +72,11 @@ func (m *vmFields) from(ctx context.Context, c *datadack.Client, v *datadack.VM)
 	if err != nil {
 		return err
 	}
-	machineTypes, err := c.Catalog.MachineTypes(ctx)
+	names, err := fw.MachineTypeNames(ctx, c, []string{v.MachineTypeID}, []string{m.MachineType.ValueString()})
 	if err != nil {
 		return err
 	}
-	name := ""
-	for _, t := range machineTypes {
-		if t.Is(v.MachineTypeID) {
-			name = t.Name
-		}
-	}
-	switch {
-	case name != "":
-		m.MachineType = types.StringValue(name)
-	case m.MachineType.IsNull() || m.MachineType.IsUnknown():
-		m.MachineType = types.StringValue(v.MachineTypeID) // a type that is no longer offered
-	}
+	m.MachineType = types.StringValue(names[0])
 	set, diags := types.SetValueFrom(ctx, types.StringType, groups)
 	if diags.HasError() {
 		return fmt.Errorf("%v", diags)
@@ -276,16 +265,6 @@ func (r *vmResource) place(ctx context.Context, m *vmModel) (region, zone string
 	return z.RegionCode, z.Code, nil
 }
 
-func groupIDs(set types.Set) []string {
-	var out []string
-	for _, e := range set.Elements() {
-		if s, ok := e.(types.String); ok {
-			out = append(out, s.ValueString())
-		}
-	}
-	return out
-}
-
 func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var m vmModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
@@ -307,7 +286,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 	}
 	v, err := r.Client.VMs.Create(ctx, datadack.VMCreate{
 		Name: m.Name.ValueString(), Description: m.Description.ValueString(), Region: region, Zone: zone, MachineTypeID: machineType.ID,
-		ImageID: m.ImageID.ValueString(), SubnetID: m.SubnetID.ValueString(), SecurityGroupIDs: groupIDs(m.SecurityGroupIDs),
+		ImageID: m.ImageID.ValueString(), SubnetID: m.SubnetID.ValueString(), SecurityGroupIDs: fw.Strings(m.SecurityGroupIDs),
 		SSHKeyID: m.SSHKeyID.ValueString(), ResourceGroupID: m.ResourceGroupID.ValueString(), UserData: m.UserData.ValueString(),
 		PrivateIP: m.PrivateIP.ValueString(), BootDiskGB: int(m.BootDiskGB.ValueInt64()), PublicIP: m.PublicIPType.ValueString(),
 		TerminationProtection: m.TerminationProtection.ValueBool(), BillingCycle: fw.NewBilling(m.BillingCycle),
@@ -394,7 +373,7 @@ func (r *vmResource) update(ctx context.Context, m, old *vmModel) error {
 		}
 	}
 	if fw.Changed(m.SecurityGroupIDs, old.SecurityGroupIDs) {
-		if err := vms.SetSecurityGroups(ctx, id, groupIDs(m.SecurityGroupIDs)); err != nil {
+		if err := vms.SetSecurityGroups(ctx, id, fw.Strings(m.SecurityGroupIDs)); err != nil {
 			return err
 		}
 	}

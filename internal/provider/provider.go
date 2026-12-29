@@ -17,8 +17,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
+	"github.com/DataDack/terraform-provider-datadack/internal/service/autoscaling"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/compute"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/firewall"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/loadbalancer"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/storage"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpc"
 )
@@ -147,10 +149,19 @@ func (p *datadackProvider) setting(d *diag.Diagnostics, name, env string, v type
 
 func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 	return []func() resource.Resource{
+		autoscaling.NewGroup,
+		autoscaling.NewLaunchTemplate,
+		autoscaling.NewPolicy,
+		autoscaling.NewSchedule,
 		compute.NewSSHKey,
 		compute.NewVM,
 		firewall.NewSecurityGroup,
 		firewall.NewSecurityGroupRule,
+		loadbalancer.NewListener,
+		loadbalancer.NewListenerRule,
+		loadbalancer.NewLoadBalancer,
+		loadbalancer.NewTargetGroup,
+		loadbalancer.NewTargetGroupAttachment,
 		storage.NewDisk,
 		storage.NewDiskAttachment,
 		vpc.NewStaticIP,
@@ -162,11 +173,15 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 
 func (*datadackProvider) DataSources(context.Context) []func() datasource.DataSource {
 	return []func() datasource.DataSource{
+		autoscaling.NewGroupData,
+		autoscaling.NewLaunchTemplateData,
 		compute.NewImageData,
 		compute.NewMachineTypesData,
 		compute.NewSSHKeyData,
 		compute.NewVMData,
 		firewall.NewSecurityGroupData,
+		loadbalancer.NewLoadBalancerData,
+		loadbalancer.NewTargetGroupData,
 		storage.NewDiskData,
 		vpc.NewStaticIPData,
 		vpc.NewSubnetData,

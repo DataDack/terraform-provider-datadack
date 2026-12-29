@@ -89,7 +89,8 @@ func RunWithKey(t *testing.T, s *datadacktest.Server, key string, steps ...resou
 		ProtoV6ProviderFactories: map[string]func() (tfprotov6.ProviderServer, error){"datadack": providerserver.NewProtocol6WithError(p)},
 		Steps:                    steps,
 		CheckDestroy: func(*terraform.State) error {
-			for _, kind := range []string{"vpc", "subnet", "group", "rule", "vm", "key", "ip", "disk", "snapshot"} {
+			for _, kind := range []string{"vpc", "subnet", "group", "rule", "vm", "key", "ip", "disk", "snapshot",
+				"template", "asg", "policy", "schedule", "refresh", "lb", "listener", "lbrule", "tg", "target"} {
 				if left := s.All(kind); len(left) > 0 {
 					return fmt.Errorf("left behind: %s %v", kind, left)
 				}

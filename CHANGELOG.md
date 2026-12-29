@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 - 2026-12-30
+
+- Auto scaling: resources for launch templates, groups, scaling policies and
+  schedules, and lookups for templates and groups. A group can replace its VMs
+  when its template changes. Auto scaling is in early access; DataDack support
+  opens it for an account.
+- Load balancers: resources for load balancers, listeners, listener rules,
+  target groups and their targets, and lookups for load balancers and target
+  groups.
+
 ## 0.1.1 - 2026-12-29
 
 - The rule that a VM stays until its billing month ends is for monthly VMs, not

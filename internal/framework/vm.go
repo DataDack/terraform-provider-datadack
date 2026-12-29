@@ -74,3 +74,42 @@ func CheckMayStop(ctx context.Context, c *datadack.Client, diags *diag.Diagnosti
 			fmt.Sprintf("DataDack can %s only while the VM %s is stopped. Set allow_stopping_vm = true to let Terraform stop it and start it again, or stop it yourself first.", change, v.Name))
 	}
 }
+
+// MachineTypeNames turns ids into names. A type that is no longer offered keeps
+// the name that the state had in its place, or shows its id.
+func MachineTypeNames(ctx context.Context, c *datadack.Client, ids, had []string) ([]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := c.Catalog.MachineTypes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for i, id := range ids {
+		name := id
+		if i < len(had) && had[i] != "" {
+			name = had[i]
+		}
+		for _, t := range rows {
+			if t.Is(id) {
+				name = t.Name
+			}
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}
+
+// MachineTypeIDs turns names into ids.
+func MachineTypeIDs(ctx context.Context, c *datadack.Client, names []string) ([]string, error) {
+	var out []string
+	for _, name := range names {
+		t, err := c.Catalog.MachineTypeByName(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t.ID)
+	}
+	return out, nil
+}
