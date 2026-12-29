@@ -127,13 +127,14 @@ func TestVMBilling(t *testing.T) {
 	pt.Run(t, s,
 		resource.TestStep{Config: pt.VM(`billing_cycle = "yearly"`), ExpectError: pt.Matches("value must be one of")},
 		resource.TestStep{Config: pt.VM(`billing_cycle = "hourly"`), Check: billing("hourly", 0)},
-		imports(vm, "billing_cycle"),
+		imports(vm),
 		resource.TestStep{Config: pt.VM(`billing_cycle = "monthly"`), ConfigPlanChecks: update, Check: billing("monthly", 1)},
 		resource.TestStep{Config: pt.VM(`billing_cycle = "hourly"`), ConfigPlanChecks: update, Check: billing("hourly", 1)},
 		// Leaving it out never charges a month.
-		resource.TestStep{Config: pt.VM(""), Check: billing("hourly", 0)},
-		// Naming the billing that it has already is no error.
-		resource.TestStep{Config: pt.VM(`billing_cycle = "hourly"`), ConfigPlanChecks: update, Check: billing("hourly", 1)},
+		resource.TestStep{Config: pt.VM(""), ConfigPlanChecks: pt.Will(vm, plancheck.ResourceActionNoop), Check: pt.All(billing("hourly", 0), pt.Value(vm, "billing_cycle", "hourly"))},
+		// Somebody changed it in the console.
+		resource.TestStep{PreConfig: func() { s.Change("vm", pt.Only(t, s, "vm"), datadacktest.Object{"billing_cycle": "monthly"}) },
+			Config: pt.VM(`billing_cycle = "hourly"`), ConfigPlanChecks: update, Check: billing("hourly", 1)},
 	)
 }
 

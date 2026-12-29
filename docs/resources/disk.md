@@ -41,7 +41,7 @@ resource "datadack_disk" "data" {
 ### Optional
 
 - `allow_stopping_vm` (Boolean) Lets Terraform stop the VM and start it again to change the size of a disk that is attached to it. Without it such a change is an error, unless the VM is stopped already.
-- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. It cannot be changed later. A disk that is attached to a VM is billed like the VM. DataDack does not report the billing, so Terraform does not notice a change made in the console.
+- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. It cannot be changed later. A disk that is attached to a VM is billed like the VM.
 - `description` (String) What the disk is for. DataDack can replace a description but not empty it, so removing this line keeps the last one.
 
 ### Read-Only

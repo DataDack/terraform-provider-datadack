@@ -105,7 +105,7 @@ output "address" {
 
 - `allow_stopping_vm` (Boolean) Lets Terraform stop the VM and start it again to change its machine type, boot disk or public address. Without it such a change is an error, unless the VM is stopped already.
 - `availability_zone` (String) The zone's code, such as `ap-south-3a`. The subnet's when left out. Changing it replaces the resource.
-- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. Changing it also moves the disks and static IPs attached to the VM. Going to `monthly` charges a month at once, and going to `hourly` gives back what is left of the month. DataDack does not report the billing, so Terraform does not notice a change made in the console.
+- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. Changing it also moves the disks and static IPs attached to the VM. Going to `monthly` charges a month at once, and going to `hourly` gives back what is left of the month.
 - `boot_disk_gb` (Number) The boot disk's size in GB, at least 10. 30 by default, which every VM's price includes. It can only grow.
 - `description` (String) What the VM is for. DataDack can replace a description but not empty it, so removing this line keeps the last one.
 - `private_ip` (String) The VM's address in the subnet. DataDack picks one when left out. Changing it replaces the resource.

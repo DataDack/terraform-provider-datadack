@@ -89,6 +89,7 @@ func (r *staticIPResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 	m.from(v)
+	m.BillingCycle = types.StringValue(fw.NewBilling(m.BillingCycle))
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
@@ -108,14 +109,18 @@ func (r *staticIPResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 	m.from(v)
+	fw.ReadBilling(ctx, r.Client, v.ID, &m.BillingCycle)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
-// Update runs only when billing_cycle was taken out of the files, which changes
+// Update runs only when the state did not know the billing yet. It changes
 // nothing in DataDack.
-func (*staticIPResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+func (r *staticIPResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	var m staticIPModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
+	if m.BillingCycle.IsUnknown() {
+		fw.ReadBilling(ctx, r.Client, m.ID.ValueString(), &m.BillingCycle)
+	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 

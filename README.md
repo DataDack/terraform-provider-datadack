@@ -17,8 +17,8 @@ It works with Terraform 1.5 or newer and with OpenTofu.
 
 ## Good to know
 
-- The access key is read from `DATADACK_ACCESS_KEY`. It is never saved in the
-  state.
+- Sign in with `DATADACK_ACCESS_KEY`, or with a profile of the DataDack CLI:
+  `profile = "NAME"`. Neither is ever saved in the state.
 - A security group made by Terraform starts without rules. In the console it
   would start with one that allows all outbound traffic.
 - `terraform destroy` does not delete a VPC that holds things Terraform did not

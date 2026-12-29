@@ -32,7 +32,7 @@ resource "datadack_static_ip" "web" {
 
 ### Optional
 
-- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. It cannot be changed later. An address that is attached to a VM is billed like the VM. DataDack does not report the billing, so Terraform does not notice a change made in the console.
+- `billing_cycle` (String) `monthly` or `hourly`. A new resource is billed monthly when this is left out. Not every account may use hourly billing. It cannot be changed later. An address that is attached to a VM is billed like the VM.
 
 ### Read-Only
 

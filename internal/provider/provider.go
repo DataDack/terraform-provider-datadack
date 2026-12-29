@@ -42,6 +42,7 @@ func NewForTests(env map[string]string) provider.Provider {
 
 type settings struct {
 	AccessKey types.String `tfsdk:"access_key"`
+	Profile   types.String `tfsdk:"profile"`
 	AccountID types.String `tfsdk:"account_id"`
 	Endpoint  types.String `tfsdk:"endpoint"`
 }
@@ -57,6 +58,12 @@ func (*datadackProvider) Schema(_ context.Context, _ provider.SchemaRequest, res
 			"access_key": schema.StringAttribute{
 				MarkdownDescription: "A DataDack access key. Set the environment variable `DATADACK_ACCESS_KEY` instead of writing the key in a file.",
 				Optional:            true, Sensitive: true,
+			},
+			"profile": schema.StringAttribute{
+				MarkdownDescription: "A sign-in saved on this computer with `ddc login --profile NAME`, or `DATADACK_PROFILE`. " +
+					"It needs the [DataDack CLI](https://github.com/DataDack/cli) 0.3.4 or newer, and takes the account and the address from the profile. " +
+					"`DATADACK_ACCESS_KEY` is ignored when this is set here.",
+				Optional: true,
 			},
 			"account_id": schema.StringAttribute{
 				MarkdownDescription: "The account to work in, or `DATADACK_ACCOUNT_ID`. Needed only when the key's owner belongs to several accounts.",
@@ -78,19 +85,37 @@ func (p *datadackProvider) Configure(ctx context.Context, req provider.Configure
 	}
 	d := &resp.Diagnostics
 	key := p.setting(d, "access_key", "DATADACK_ACCESS_KEY", s.AccessKey)
+	profile := p.setting(d, "profile", "DATADACK_PROFILE", s.Profile)
 	account := p.setting(d, "account_id", "DATADACK_ACCOUNT_ID", s.AccountID)
 	endpoint := p.setting(d, "endpoint", "DATADACK_ENDPOINT", s.Endpoint)
 	if d.HasError() {
 		return
 	}
-	if key == "" {
-		d.AddAttributeError(path.Root("access_key"), "No DataDack access key",
-			"Set the environment variable DATADACK_ACCESS_KEY. You create access keys in the DataDack console, under Security credentials.")
+	if !s.AccessKey.IsNull() && !s.Profile.IsNull() {
+		d.AddAttributeError(path.Root("profile"), "Two ways to sign in", "Set access_key or profile, not both.")
 		return
 	}
-	credential, err := datadack.NewAccessKey(key)
-	if err != nil {
-		d.AddAttributeError(path.Root("access_key"), "The DataDack access key is not valid", err.Error())
+	var credential datadack.Credential
+	switch {
+	// What the files say wins over the environment, and there a key over a profile.
+	case profile != "" && (key == "" || !s.Profile.IsNull()):
+		saved, err := datadack.OpenProfile(ctx, profile, endpoint, account)
+		if err != nil {
+			d.AddAttributeError(path.Root("profile"), "The DataDack CLI profile "+profile+" cannot be used", err.Error())
+			return
+		}
+		credential, endpoint, account = saved, saved.Endpoint, saved.AccountID
+	case key != "":
+		k, err := datadack.NewAccessKey(key)
+		if err != nil {
+			d.AddAttributeError(path.Root("access_key"), "The DataDack access key is not valid", err.Error())
+			return
+		}
+		credential = k
+	default:
+		d.AddAttributeError(path.Root("access_key"), "No DataDack sign-in",
+			"Set the environment variable DATADACK_ACCESS_KEY to an access key from the console, under Security credentials. "+
+				"On your own computer you can also run \"ddc login\" and set profile, or DATADACK_PROFILE, to the profile's name.")
 		return
 	}
 	c, err := datadack.New(datadack.Config{

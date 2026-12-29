@@ -315,6 +315,7 @@ func (r *vmResource) Create(ctx context.Context, req resource.CreateRequest, res
 		fail(err)
 		return
 	}
+	m.BillingCycle = types.StringValue(fw.NewBilling(m.BillingCycle))
 	// From here on the VM exists, so it goes into the state whatever happens
 	// next. The id alone is enough to find or delete it.
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), v.ID)...)
@@ -351,6 +352,7 @@ func (r *vmResource) Read(ctx context.Context, req resource.ReadRequest, resp *r
 		fw.AddError(&resp.Diagnostics, "read the VM", err)
 		return
 	}
+	fw.ReadBilling(ctx, r.Client, v.ID, &m.BillingCycle)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
 
@@ -374,6 +376,9 @@ func (r *vmResource) Update(ctx context.Context, req resource.UpdateRequest, res
 	if err != nil {
 		fw.AddError(&resp.Diagnostics, "read the VM", err)
 		return
+	}
+	if m.BillingCycle.IsUnknown() {
+		fw.ReadBilling(ctx, r.Client, v.ID, &m.BillingCycle)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
 }
