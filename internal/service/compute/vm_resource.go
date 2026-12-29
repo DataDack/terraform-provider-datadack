@@ -139,9 +139,9 @@ func (*vmResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *r
 	}
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A Linux virtual machine.\n\n" +
-			"~> **VMs are billed monthly unless you set `billing_cycle`.** The full month is charged from the wallet when the VM first runs, " +
-			"also when you destroy it the same day. With `hourly` you accept DataDack's rule that the VM stays until its billing month ends, " +
-			"so `terraform destroy` may be refused before that. DataDack support can delete it earlier.\n\n" +
+			"~> **VMs are billed monthly unless you set `billing_cycle`.** The rest of the month is charged from the wallet when the VM first runs, and a full month on the 1st of every month. " +
+			"A monthly VM stays until its billing month ends, so `terraform destroy` is refused before that, and so is a change that replaces the VM. " +
+			"DataDack support can delete it earlier. An `hourly` VM can be destroyed at any time.\n\n" +
 			"Changing `machine_type` or `boot_disk_gb` needs the VM stopped, and so does adding or removing its public address. " +
 			"Terraform stops and starts it only with `allow_stopping_vm = true`.\n\n" +
 			"`terraform destroy` deletes the boot disk with the VM. It stops when the VM has snapshots, or disks that would be deleted with it, and lists them.\n\n" +
@@ -240,9 +240,10 @@ func (r *vmResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequ
 			resp.Diagnostics.AddAttributeError(path.Root("machine_type"), "Unknown machine type", err.Error())
 		}
 	}
-	if plan.BillingCycle.ValueString() == datadack.BillingHourly && (!update || fw.SetsBilling(plan.BillingCycle, state.BillingCycle)) {
-		resp.Diagnostics.AddAttributeWarning(path.Root("billing_cycle"), "An hourly VM may have to stay until its billing month ends",
-			"That is DataDack's rule for hourly VMs, and applying this plan accepts it. DataDack support can delete the VM earlier.")
+	if plan.BillingCycle.ValueString() != datadack.BillingHourly && (!update || fw.SetsBilling(plan.BillingCycle, state.BillingCycle)) {
+		resp.Diagnostics.AddAttributeWarning(path.Root("billing_cycle"), "A monthly VM stays until its billing month ends",
+			"Terraform cannot destroy or replace it before that; DataDack support can delete it earlier. "+
+				"With billing_cycle = \"hourly\" it can be destroyed at any time.")
 	}
 	if !update || resp.Diagnostics.HasError() {
 		return
@@ -449,6 +450,12 @@ func (r *vmResource) Delete(ctx context.Context, req resource.DeleteRequest, res
 			err.Error()+"\n\nDataDack keeps a disk's data on the host of the VM it was last attached to, also after detaching it. "+
 				"Delete the disk, or attach it to another VM in the same zone. When Terraform replaces this VM, "+
 				"set lifecycle { create_before_destroy = true } on it, so that the disk moves to the new VM first.")
+		return
+	}
+	if datadack.IsInBillingMonth(err) {
+		resp.Diagnostics.AddError("The VM stays until its billing month ends",
+			err.Error()+"\n\nTo have it deleted on that day, open the VM in the DataDack console and choose Terminate. "+
+				"Terraform then notices by itself that it is gone. For an earlier deletion, contact DataDack support.")
 		return
 	}
 	if err == nil {

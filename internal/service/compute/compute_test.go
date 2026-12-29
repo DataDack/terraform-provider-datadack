@@ -110,6 +110,21 @@ func TestVMUpdatesWithoutAStop(t *testing.T) {
 	)
 }
 
+func TestMonthlyVMStaysUntilItsMonthEnds(t *testing.T) {
+	s := datadacktest.New(t)
+	refused := func(destroy bool, config string) resource.TestStep {
+		return resource.TestStep{Config: config, Destroy: destroy, ExpectError: pt.Matches("stays until its billing month ends on 31 January 2027")}
+	}
+	pt.Run(t, s,
+		resource.TestStep{Config: pt.VM(""), Check: func(*terraform.State) error { s.HoldMonthlyVMs(true); return nil }},
+		refused(true, pt.VM("")),
+		// The VM is still there and still in the state.
+		resource.TestStep{Config: pt.VM(""), ConfigPlanChecks: pt.Will(vm, plancheck.ResourceActionNoop)},
+		// On hourly billing it can go: the test destroys it at its end.
+		resource.TestStep{Config: pt.VM(`billing_cycle = "hourly"`)},
+	)
+}
+
 func TestVMBilling(t *testing.T) {
 	s := datadacktest.New(t)
 	billing := func(want string, sent int) resource.TestCheckFunc {

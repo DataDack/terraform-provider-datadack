@@ -75,8 +75,9 @@ deleted.
 
 VMs, disks and static IPs cost money, and are billed monthly unless you set
 `billing_cycle = "hourly"`. A monthly one is charged when it is made, also when
-you delete it the same day. Hourly VMs need hourly billing on your account:
-without it, `apply` fails. See [datadack_vm](../resources/vm.md).
+you delete it the same day, and a monthly VM cannot be destroyed before its
+billing month ends. An hourly one can go at any time. Hourly VMs need hourly
+billing on your account: without it, `apply` fails. See [datadack_vm](../resources/vm.md).
 
 ## Things you already have
 
