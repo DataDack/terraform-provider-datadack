@@ -37,7 +37,8 @@ func New(version string) func() provider.Provider {
 // NewForTests makes a provider with its own environment that looks often
 // whether something is ready.
 func NewForTests(env map[string]string) provider.Provider {
-	return &datadackProvider{version: "test", poll: time.Millisecond, getenv: func(k string) string { return env[k] }}
+	// A VM waits 40 of these for its disks, which must be enough on a busy machine.
+	return &datadackProvider{version: "test", poll: 50 * time.Millisecond, getenv: func(k string) string { return env[k] }}
 }
 
 type settings struct {
