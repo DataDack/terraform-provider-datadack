@@ -12,6 +12,7 @@ in memory: no account, no cost.
 | `internal/framework` | Shared fields, checks, errors and time limits |
 | `internal/providertest` | Runs a configuration with a real Terraform |
 | `examples` | Shown in the docs, and run by the tests |
+| `templates/guides` | The guides, copied into `docs` |
 | `docs` | Written by `make docs`. Do not edit it by hand |
 
 All calls to DataDack go through
@@ -21,7 +22,7 @@ here.
 ## Adding a resource
 
 1. Add its calls to `datadack-go`, and its routes to `datadacktest` there.
-   Then bring them in: `go get github.com/DataDack/datadack-go@main && make library`
+   Then bring them in: `go get github.com/DataDack/datadack-go@latest`
 2. Make the files:
    `go run ./internal/scaffold -service compute -name ssh_key -type SSHKey`
 3. Fill in every TODO and list the resource in `internal/provider/provider.go`.
@@ -44,3 +45,10 @@ here.
 
 For OpenTofu, also set `TF_ACC_PROVIDER_HOST=registry.opentofu.org` and
 `TF_ACC_PROVIDER_NAMESPACE=hashicorp`.
+
+## Releasing
+
+Turn `## Unreleased` in the changelog into `## 1.2.0 - 2026-12-25` and merge that.
+Then tag that commit on main: `git tag v1.2.0 && git push origin v1.2.0`. The build is signed
+and becomes a GitHub release, and the Terraform Registry picks it up from there.
+A published version cannot be changed, only followed by a newer one.
