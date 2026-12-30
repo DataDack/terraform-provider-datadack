@@ -3,10 +3,17 @@
 package providertest
 
 import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/pem"
 	"fmt"
+	"math/big"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/DataDack/datadack-go/datadacktest"
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
@@ -57,6 +64,26 @@ resource "datadack_vm" "web" {
 `, machineType, image, fields)
 }
 
+// Certificate makes a certificate of a hostname and its key, both in PEM. Two of
+// them are never the same.
+func Certificate(t *testing.T, hostname string) (certificate, key string) {
+	t.Helper()
+	k, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	form := &x509.Certificate{SerialNumber: big.NewInt(1), DNSNames: []string{hostname}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour)}
+	raw, err := x509.CreateCertificate(rand.Reader, form, form, &k.PublicKey, k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret, err := x509.MarshalPKCS8PrivateKey(k)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: raw})), string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: secret}))
+}
+
 // Only returns the id of the one resource of a kind.
 func Only(t *testing.T, s *datadacktest.Server, kind string) string {
 	t.Helper()
@@ -96,7 +123,7 @@ func RunWithKey(t *testing.T, s *datadacktest.Server, key string, steps ...resou
 				"snapshot", "snapschedule", "vmschedule", "domain",
 				"iampolicy", "role", "iamgroup", "groupuser", "userrole", "attachment", "accesskey", "alarm", "channel",
 				"function", "functionurl", "functionschedule",
-				"api", "apiintegration", "apiroute", "apiauthorizer", "apistage", "apideployment", "apikey", "apiplan"} {
+				"api", "apiintegration", "apiroute", "apiauthorizer", "apistage", "apideployment", "apikey", "apiplan", "app", "apphostname", "certificate"} {
 				if left := s.All(kind); len(left) > 0 {
 					return fmt.Errorf("left behind: %s %v", kind, left)
 				}

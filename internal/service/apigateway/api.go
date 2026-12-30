@@ -58,9 +58,9 @@ func (m *apiModel) input() datadack.APIConfig {
 
 // NewAPI is the datadack_api resource.
 func NewAPI() resource.Resource {
-	return &kind[apiModel]{name: "api", what: "API", importAs: []string{"id"},
-		updatable: []string{"name", "description", "enabled", "cors"},
-		schema: schema.Schema{
+	return &fw.Kind[apiModel]{TypeName: "api", What: "API", ImportAs: []string{"id"},
+		Fields: []string{"name", "description", "enabled", "cors"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "An HTTP API: a web address whose routes call functions and other web servers.\n\n" +
 				"A request goes to the `datadack_api_route` that matches it, and from there to the route's `datadack_api_integration`. " +
 				"An API comes with the stage `$default`, which answers at `endpoint` and always serves the routes as they are, so a small API needs no other stage.",
@@ -80,7 +80,7 @@ func NewAPI() resource.Resource {
 				"endpoint": fw.Computed("The API's address."),
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *apiModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *apiModel) (bool, error) {
 			v, err := c.APIs.Create(ctx, m.input())
 			if err != nil {
 				return false, err
@@ -88,21 +88,21 @@ func NewAPI() resource.Resource {
 			m.from(v)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *apiModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *apiModel) error {
 			v, err := c.APIs.Get(ctx, m.ID.ValueString())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		update: func(ctx context.Context, c *datadack.Client, m *apiModel) error {
+		Change: func(ctx context.Context, c *datadack.Client, m *apiModel) error {
 			v, err := c.APIs.Update(ctx, m.ID.ValueString(), m.input())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *apiModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *apiModel) error {
 			return c.APIs.Delete(ctx, m.ID.ValueString())
 		},
 	}
@@ -150,9 +150,9 @@ var (
 
 // NewIntegration is the datadack_api_integration resource.
 func NewIntegration() resource.Resource {
-	return &kind[integrationModel]{name: "api_integration", what: "integration", importAs: []string{"api_id", "id"},
-		updatable: []string{"description", "function_name", "url"},
-		schema: schema.Schema{
+	return &fw.Kind[integrationModel]{TypeName: "api_integration", What: "integration", ImportAs: []string{"api_id", "id"},
+		Fields: []string{"description", "function_name", "url"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "What answers the requests of an API's routes: a `datadack_function` or a web server. Set `function_name` or `url`.\n\n" +
 				"Both may have variables of the stage in them, written as `${stageVariables.name}`, so that each stage calls something else.",
 			Attributes: map[string]schema.Attribute{
@@ -163,7 +163,7 @@ func NewIntegration() resource.Resource {
 				"url":           schema.StringAttribute{MarkdownDescription: "The web server to pass requests to, such as `https://example.com`. The path of the request is kept.", Optional: true, Validators: []validator.String{hostRule}},
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *integrationModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *integrationModel) (bool, error) {
 			v, err := c.APIs.CreateIntegration(ctx, m.API.ValueString(), m.input())
 			if err != nil {
 				return false, err
@@ -171,21 +171,21 @@ func NewIntegration() resource.Resource {
 			m.from(v)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *integrationModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *integrationModel) error {
 			v, err := c.APIs.GetIntegration(ctx, m.API.ValueString(), m.ID.ValueString())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		update: func(ctx context.Context, c *datadack.Client, m *integrationModel) error {
+		Change: func(ctx context.Context, c *datadack.Client, m *integrationModel) error {
 			v, err := c.APIs.UpdateIntegration(ctx, m.API.ValueString(), m.ID.ValueString(), m.input())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *integrationModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *integrationModel) error {
 			return c.APIs.DeleteIntegration(ctx, m.API.ValueString(), m.ID.ValueString())
 		},
 	}
@@ -237,7 +237,7 @@ func (m *routeModel) input(ctx context.Context, c *datadack.Client) (in datadack
 }
 
 // routeResource also checks which fields go together.
-type routeResource struct{ *kind[routeModel] }
+type routeResource struct{ *fw.Kind[routeModel] }
 
 func (routeResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var m routeModel
@@ -258,9 +258,9 @@ var routeKey = regexp.MustCompile(`^(\$default|(ANY|GET|POST|PUT|PATCH|DELETE|HE
 
 // NewRoute is the datadack_api_route resource.
 func NewRoute() resource.Resource {
-	return routeResource{&kind[routeModel]{name: "api_route", what: "route", importAs: []string{"api_id", "id"},
-		updatable: []string{"route_key", "integration_id", "authorization", "authorizer_id", "scopes", "api_key_required"},
-		schema: schema.Schema{
+	return routeResource{&fw.Kind[routeModel]{TypeName: "api_route", What: "route", ImportAs: []string{"api_id", "id"},
+		Fields: []string{"route_key", "integration_id", "authorization", "authorizer_id", "scopes", "api_key_required"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "Says which requests of an API go to which integration, and who may send them.",
 			Attributes: map[string]schema.Attribute{
 				"id":     fw.Computed("The route's id."),
@@ -275,7 +275,7 @@ func NewRoute() resource.Resource {
 				"api_key_required": schema.BoolAttribute{MarkdownDescription: "Whether a caller must also send a `datadack_api_key` in the header `X-Api-Key`. The key must be in a `datadack_api_usage_plan` with the stage. `false` by default.", Optional: true, Computed: true, Default: booldefault.StaticBool(false)},
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *routeModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *routeModel) (bool, error) {
 			in, err := m.input(ctx, c)
 			if err != nil {
 				return false, err
@@ -287,14 +287,14 @@ func NewRoute() resource.Resource {
 			m.from(v)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *routeModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *routeModel) error {
 			v, err := c.APIs.GetRoute(ctx, m.API.ValueString(), m.ID.ValueString())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		update: func(ctx context.Context, c *datadack.Client, m *routeModel) error {
+		Change: func(ctx context.Context, c *datadack.Client, m *routeModel) error {
 			in, err := m.input(ctx, c)
 			if err != nil {
 				return err
@@ -305,7 +305,7 @@ func NewRoute() resource.Resource {
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *routeModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *routeModel) error {
 			return c.APIs.DeleteRoute(ctx, m.API.ValueString(), m.ID.ValueString())
 		},
 	}}
@@ -355,7 +355,7 @@ func (m *authorizerModel) input() datadack.APIAuthorizer {
 
 // authorizerResource also replaces an authorizer that becomes another kind,
 // because its routes name the kind too.
-type authorizerResource struct{ *kind[authorizerModel] }
+type authorizerResource struct{ *fw.Kind[authorizerModel] }
 
 func (authorizerResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
@@ -371,9 +371,9 @@ func (authorizerResource) ModifyPlan(ctx context.Context, req resource.ModifyPla
 
 // NewAuthorizer is the datadack_api_authorizer resource.
 func NewAuthorizer() resource.Resource {
-	return authorizerResource{&kind[authorizerModel]{name: "api_authorizer", what: "authorizer", importAs: []string{"api_id", "id"},
-		updatable: []string{"name", "jwt", "function_name", "identity_sources"},
-		schema: schema.Schema{
+	return authorizerResource{&fw.Kind[authorizerModel]{TypeName: "api_authorizer", What: "authorizer", ImportAs: []string{"api_id", "id"},
+		Fields: []string{"name", "jwt", "function_name", "identity_sources"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "Decides who may call the routes of an API that name it. Set `jwt` to check the tokens of a sign-in service, or `function_name` to ask a function.\n\n" +
 				"The function gets the request as its event, and answers `{\"isAuthorized\": true}` or `false`, or with an IAM policy. " +
 				"Going from one to the other replaces the authorizer, which only works when no route names it.",
@@ -389,7 +389,7 @@ func NewAuthorizer() resource.Resource {
 				"identity_sources": sources(),
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *authorizerModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *authorizerModel) (bool, error) {
 			v, err := c.APIs.CreateAuthorizer(ctx, m.API.ValueString(), m.input())
 			if err != nil {
 				return false, err
@@ -397,21 +397,21 @@ func NewAuthorizer() resource.Resource {
 			m.from(v)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *authorizerModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *authorizerModel) error {
 			v, err := c.APIs.GetAuthorizer(ctx, m.API.ValueString(), m.ID.ValueString())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		update: func(ctx context.Context, c *datadack.Client, m *authorizerModel) error {
+		Change: func(ctx context.Context, c *datadack.Client, m *authorizerModel) error {
 			v, err := c.APIs.UpdateAuthorizer(ctx, m.API.ValueString(), m.ID.ValueString(), m.input())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *authorizerModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *authorizerModel) error {
 			return c.APIs.DeleteAuthorizer(ctx, m.API.ValueString(), m.ID.ValueString())
 		},
 	}}
