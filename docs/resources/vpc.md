@@ -37,6 +37,7 @@ resource "datadack_vpc" "main" {
 ### Optional
 
 - `enable_dns` (Boolean) Whether DNS is on in the VPC. On by default.
+- `enable_network_acls` (Boolean) Whether `datadack_network_acl` can guard the VPC's subnets. Off in a new VPC. Security groups are then checked at each VM only, so a VM without a security group would be open to everything. DataDack refuses to turn this on while there is one.
 - `name` (String) The VPC's name, 2 to 100 characters. DataDack picks one when left out.
 - `resource_group_id` (String) The resource group the VPC belongs to. The account's default group when left out.
 - `timeouts` (Attributes) (see [below for nested schema](#nestedatt--timeouts))

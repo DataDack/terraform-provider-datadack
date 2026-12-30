@@ -23,6 +23,7 @@ import (
 	"github.com/DataDack/terraform-provider-datadack/internal/service/loadbalancer"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/storage"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpc"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/vpn"
 )
 
 type datadackProvider struct {
@@ -155,6 +156,7 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		autoscaling.NewSchedule,
 		compute.NewSSHKey,
 		compute.NewVM,
+		firewall.NewIPSet,
 		firewall.NewSecurityGroup,
 		firewall.NewSecurityGroupRule,
 		loadbalancer.NewListener,
@@ -164,10 +166,24 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		loadbalancer.NewTargetGroupAttachment,
 		storage.NewDisk,
 		storage.NewDiskAttachment,
+		vpc.NewNATGateway,
+		vpc.NewNetworkACL,
+		vpc.NewNetworkACLAssociation,
+		vpc.NewNetworkACLRule,
+		vpc.NewNetworkInterface,
+		vpc.NewNetworkInterfaceAttachment,
+		vpc.NewRoute,
+		vpc.NewRouteTable,
 		vpc.NewStaticIP,
 		vpc.NewStaticIPAttachment,
 		vpc.NewSubnet,
 		vpc.NewVPC,
+		vpc.NewVPCPeering,
+		vpc.NewVPCPeeringAccepter,
+		vpn.NewConnection,
+		vpn.NewCustomerGateway,
+		vpn.NewGateway,
+		vpn.NewUser,
 	}
 }
 
@@ -179,10 +195,14 @@ func (*datadackProvider) DataSources(context.Context) []func() datasource.DataSo
 		compute.NewMachineTypesData,
 		compute.NewSSHKeyData,
 		compute.NewVMData,
+		firewall.NewIPSetData,
+		firewall.NewManagedIPSetData,
 		firewall.NewSecurityGroupData,
 		loadbalancer.NewLoadBalancerData,
 		loadbalancer.NewTargetGroupData,
 		storage.NewDiskData,
+		vpc.NewNATGatewayData,
+		vpc.NewRouteTableData,
 		vpc.NewStaticIPData,
 		vpc.NewSubnetData,
 		vpc.NewVPCData,

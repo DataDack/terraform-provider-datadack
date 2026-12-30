@@ -10,6 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -30,6 +31,7 @@ type vpcModel struct {
 	CIDR            types.String   `tfsdk:"cidr"`
 	Region          types.String   `tfsdk:"region"`
 	EnableDNS       types.Bool     `tfsdk:"enable_dns"`
+	EnableACLs      types.Bool     `tfsdk:"enable_network_acls"`
 	ResourceGroupID types.String   `tfsdk:"resource_group_id"`
 	Timeouts        timeouts.Value `tfsdk:"timeouts"`
 }
@@ -40,6 +42,7 @@ func (m *vpcModel) from(v *datadack.VPC) {
 	m.CIDR = types.StringValue(v.CIDR)
 	m.Region = types.StringValue(v.Region)
 	m.EnableDNS = types.BoolValue(v.EnableDNS)
+	m.EnableACLs = types.BoolValue(v.NetworkACLs)
 	m.ResourceGroupID = fw.OptionalString(v.ResourceGroupID)
 }
 
@@ -48,7 +51,7 @@ func (*vpcResource) Metadata(_ context.Context, req resource.MetadataRequest, re
 }
 
 func (*vpcResource) Updatable() []string {
-	return []string{"name", "enable_dns", "resource_group_id", "timeouts"}
+	return []string{"name", "enable_dns", "enable_network_acls", "resource_group_id", "timeouts"}
 }
 
 func (*vpcResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
@@ -66,6 +69,12 @@ func (*vpcResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp *
 				MarkdownDescription: "Whether DNS is on in the VPC. On by default.",
 				Optional:            true, Computed: true,
 				Default: booldefault.StaticBool(true),
+			},
+			"enable_network_acls": schema.BoolAttribute{
+				MarkdownDescription: "Whether `datadack_network_acl` can guard the VPC's subnets. Off in a new VPC. Security groups are then checked at each VM only, " +
+					"so a VM without a security group would be open to everything. DataDack refuses to turn this on while there is one.",
+				Optional: true, Computed: true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"resource_group_id": schema.StringAttribute{
 				MarkdownDescription: "The resource group the VPC belongs to. The account's default group when left out.",
@@ -85,7 +94,7 @@ func (r *vpcResource) Create(ctx context.Context, req resource.CreateRequest, re
 	}
 	ctx, cancel := fw.Limit(ctx, &resp.Diagnostics, fw.CreateTimeout, m.Timeouts.Create)
 	defer cancel()
-	dns := m.EnableDNS.ValueBool()
+	dns, acls := m.EnableDNS.ValueBool(), m.EnableACLs.ValueBool()
 	v, err := r.Client.VPCs.Create(ctx, datadack.VPCCreate{
 		Name: m.Name.ValueString(), CIDR: m.CIDR.ValueString(), Region: m.Region.ValueString(),
 		ResourceGroupID: m.ResourceGroupID.ValueString(),
@@ -110,6 +119,13 @@ func (r *vpcResource) Create(ctx context.Context, req resource.CreateRequest, re
 			fw.AddError(&resp.Diagnostics, "set the VPC's DNS", err)
 			return
 		}
+	}
+	if acls {
+		if err := r.Client.VPCs.SetNetworkACLs(ctx, v.ID, true); err != nil {
+			fw.AddError(&resp.Diagnostics, "turn on the VPC's network ACLs", err)
+			return
+		}
+		v.NetworkACLs = true
 	}
 	save(v)
 }
@@ -144,6 +160,7 @@ func (r *vpcResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	if fw.Changed(m.ResourceGroupID, old.ResourceGroupID) {
 		in.ResourceGroupID = m.ResourceGroupID.ValueStringPointer()
 	}
+	acls := m.EnableACLs
 	v, err := r.Client.VPCs.Update(ctx, m.ID.ValueString(), in)
 	if err != nil {
 		fw.AddError(&resp.Diagnostics, "update the VPC", err)
@@ -151,6 +168,14 @@ func (r *vpcResource) Update(ctx context.Context, req resource.UpdateRequest, re
 	}
 	m.from(v)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	if !acls.IsUnknown() && acls.ValueBool() != v.NetworkACLs {
+		if err := r.Client.VPCs.SetNetworkACLs(ctx, v.ID, acls.ValueBool()); err != nil {
+			fw.AddError(&resp.Diagnostics, "change the VPC's network ACLs", err)
+			return
+		}
+		m.EnableACLs = acls
+		resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	}
 }
 
 func (r *vpcResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
