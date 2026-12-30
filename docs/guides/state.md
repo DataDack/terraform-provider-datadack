@@ -43,7 +43,7 @@ terraform {
 ```
 
 `use_lockfile` stops two people from changing things at the same time. It needs
-Terraform 1.11 or OpenTofu 1.10. With an older version, leave it out and
+Terraform 1.11. With an older version, leave it out and
 set `dynamodb_table` to a DynamoDB table with the string key `LockID`.
 
 Use a different `key` for every project and for every environment.

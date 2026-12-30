@@ -10,5 +10,6 @@ check:
 
 # Writes docs/ from the schemas and examples. Needs terraform on the PATH.
 docs:
+	scripts/latest-version.sh
 	cd tools && go build -o ../dist/tfplugindocs github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs
 	dist/tfplugindocs generate --provider-name datadack --rendered-provider-name DataDack

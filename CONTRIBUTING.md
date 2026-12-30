@@ -48,7 +48,8 @@ For OpenTofu, also set `TF_ACC_PROVIDER_HOST=registry.opentofu.org` and
 
 ## Releasing
 
-Turn `## Unreleased` in the changelog into `## 1.2.0 - 2026-12-25` and merge that.
+Turn `## Unreleased` in the changelog into `## 1.2.0 - 2026-12-25` and merge that,
+after `make docs`, which puts the new version into the examples.
 Then tag that commit on main: `git tag v1.2.0 && git push origin v1.2.0`. The build is signed
 and becomes a GitHub release, and the Terraform Registry picks it up from there.
 A published version cannot be changed, only followed by a newer one.
