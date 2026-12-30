@@ -168,3 +168,21 @@ func (c cidr) ValidateString(_ context.Context, req validator.StringRequest, res
 		resp.Diagnostics.AddAttributeError(req.Path, "Not a network's first address", fmt.Sprintf("Write %q as %q.", v, p.Masked()))
 	}
 }
+
+type address struct{}
+
+// IPv4Address accepts a single IPv4 address, without a length.
+func IPv4Address() validator.String { return address{} }
+
+func (address) Description(context.Context) string { return "an IPv4 address such as 10.0.1.20" }
+
+func (a address) MarkdownDescription(ctx context.Context) string { return a.Description(ctx) }
+
+func (address) ValidateString(_ context.Context, req validator.StringRequest, resp *validator.StringResponse) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	if a, err := netip.ParseAddr(req.ConfigValue.ValueString()); err != nil || !a.Is4() {
+		resp.Diagnostics.AddAttributeError(req.Path, "Not an IPv4 address", fmt.Sprintf("%q is not an address such as 10.0.1.20.", req.ConfigValue.ValueString()))
+	}
+}
