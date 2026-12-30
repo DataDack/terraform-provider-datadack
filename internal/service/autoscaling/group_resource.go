@@ -2,6 +2,8 @@ package autoscaling
 
 import (
 	"context"
+	"fmt"
+	"slices"
 
 	datadack "github.com/DataDack/datadack-go"
 	"github.com/hashicorp/terraform-plugin-framework-timeouts/resource/timeouts"
@@ -10,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -32,6 +35,7 @@ func NewGroup() resource.Resource { return &groupResource{} }
 var (
 	_ fw.Resource                         = (*groupResource)(nil)
 	_ resource.ResourceWithValidateConfig = (*groupResource)(nil)
+	_ resource.ResourceWithModifyPlan     = (*groupResource)(nil)
 )
 
 // groupFields are the fields that the resource and the data source share.
@@ -147,7 +151,6 @@ func (*groupResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A group that keeps a number of VMs running from a `datadack_launch_template`, and replaces those that fail. " +
 			"`datadack_autoscaling_policy` and `datadack_autoscaling_schedule` change the number.\n\n" +
-			"~> Auto scaling is in early access. DataDack support opens it for an account.\n\n" +
 			"~> Every VM of the group is billed as its launch template says. Destroying the group deletes its VMs, with what is on them.",
 		Attributes: map[string]schema.Attribute{
 			"id":          fw.ID(),
@@ -177,10 +180,10 @@ func (*groupResource) Schema(ctx context.Context, _ resource.SchemaRequest, resp
 				Optional: true, Computed: true, Default: stringdefault.StaticString("balanced_best_effort"), Validators: []validator.String{stringvalidator.OneOf("balanced_best_effort", "balanced_only")}},
 			"instance_refresh": schema.SingleNestedAttribute{
 				MarkdownDescription: "Replaces the running VMs, a few at a time, when `launch_template_id`, `launch_template_version` or `machine_types` changes. Needs `launch_template_version`. " +
-					"Without it only VMs launched later follow the change. Terraform starts the replacement and does not wait for its end; the console shows how it goes.",
+					"Without it only VMs launched later follow the change. Terraform starts the replacement and does not wait for its end; the console shows how it goes. If it fails, later plans warn about it.",
 				Optional: true, Validators: []validator.Object{objectvalidator.AlsoRequires(path.MatchRoot("launch_template_version"))},
 				Attributes: map[string]schema.Attribute{
-					"min_healthy_percent": schema.Int64Attribute{MarkdownDescription: "How much of the group keeps running meanwhile. 90 by default.", Optional: true, Computed: true, Default: int64default.StaticInt64(90), Validators: []validator.Int64{int64validator.Between(1, 100)}},
+					"min_healthy_percent": schema.Int64Attribute{MarkdownDescription: "How much of the group keeps running meanwhile. 90 by default. 100 needs room for one more VM: `max_size` above the group's size, and `max_healthy_percent` above 100.", Optional: true, Computed: true, Default: int64default.StaticInt64(90), Validators: []validator.Int64{int64validator.Between(1, 100)}},
 					"max_healthy_percent": schema.Int64Attribute{MarkdownDescription: "Above 100, new VMs are launched before old ones go, but never more than `max_size` in all. 100 by default.", Optional: true, Computed: true, Default: int64default.StaticInt64(100), Validators: []validator.Int64{int64validator.Between(100, 200)}},
 				},
 			},
@@ -280,6 +283,72 @@ func (r *groupResource) Read(ctx context.Context, req resource.ReadRequest, resp
 		m.DesiredSize = types.Int64Value(int64(g.DesiredSize))
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &m)...)
+	if m.Refresh != nil {
+		reportFailedRefresh(ctx, r.Client, g, &resp.Diagnostics)
+	}
+}
+
+// reportFailedRefresh warns when the VMs did not follow the last change. A
+// refresh goes on after the apply that started it, so only a later run can know.
+func reportFailedRefresh(ctx context.Context, c *datadack.Client, g *datadack.AutoScalingGroup, diags *diag.Diagnostics) {
+	refreshes, err := c.AutoScaling.Refreshes(ctx, g.ID)
+	if err != nil {
+		return // the group itself could be read, and this is only advice
+	}
+	var failed *datadack.Refresh
+	for i, v := range refreshes {
+		switch {
+		case v.Version != g.LaunchTemplateVersion:
+		case v.Status == "Failed":
+			failed = &refreshes[i]
+		case v.Running() || v.Status == "Successful":
+			return
+		}
+	}
+	if failed == nil {
+		return
+	}
+	vms, err := c.AutoScaling.VMs(ctx, g.ID)
+	if err != nil || !slices.ContainsFunc(vms, func(v datadack.GroupVM) bool { return v.Version != g.LaunchTemplateVersion }) {
+		return
+	}
+	diags.AddWarning("The VMs of "+g.Name+" were not all replaced",
+		fmt.Sprintf("Some still have an older version of the launch template than %d. DataDack stopped replacing them: %s.\n\n"+
+			"Terraform does not start it again by itself. Remove the cause, then change the launch template once more or replace the VMs in the console.", g.LaunchTemplateVersion, failed.Reason))
+}
+
+// ModifyPlan stops before a change whose replacement of the VMs cannot begin.
+// DataDack would accept it and give up only after the apply.
+func (r *groupResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if r.Client == nil || req.State.Raw.IsNull() || req.Plan.Raw.IsNull() || fw.Replaces(ctx, r, req) {
+		return
+	}
+	var m, old groupModel
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &m)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &old)...)
+	if resp.Diagnostics.HasError() || m.Refresh == nil {
+		return
+	}
+	changes := !m.LaunchTemplateID.Equal(old.LaunchTemplateID) || !m.LaunchTemplateVersion.Equal(old.LaunchTemplateVersion) || !m.MachineTypes.Equal(old.MachineTypes)
+	low, high := m.Refresh.MinHealthy, m.Refresh.MaxHealthy
+	if !changes || low.IsUnknown() || high.IsUnknown() || m.MaxSize.IsUnknown() || m.MinSize.IsUnknown() || m.DesiredSize.IsUnknown() || low.ValueInt64() < 100 {
+		return
+	}
+	size := m.DesiredSize.ValueInt64()
+	if m.DesiredSize.IsNull() {
+		g, err := r.Client.AutoScaling.Get(ctx, old.ID.ValueString())
+		if err != nil {
+			return // the apply reports it
+		}
+		size = min(max(int64(g.DesiredSize), m.MinSize.ValueInt64()), m.MaxSize.ValueInt64())
+	}
+	if size == 0 || high.ValueInt64() > 100 && size < m.MaxSize.ValueInt64() {
+		return
+	}
+	resp.Diagnostics.AddAttributeError(path.Root("instance_refresh"), "The VMs cannot be replaced",
+		fmt.Sprintf("This change replaces the VMs. With min_healthy_percent = 100 a new VM has to start before an old one goes, but there is no room for one: "+
+			"the group has %d of at most %d VMs and max_healthy_percent is %d.\n\n"+
+			"Set max_size above the group's size and max_healthy_percent above 100, or lower min_healthy_percent.", size, m.MaxSize.ValueInt64(), high.ValueInt64()))
 }
 
 func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {

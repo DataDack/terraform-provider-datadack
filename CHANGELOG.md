@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2 - 2026-12-30
+
+- `datadack_autoscaling_group`: a change that is to replace the VMs is refused at
+  plan time when they cannot be replaced, because `min_healthy_percent` is 100
+  and there is no room for one more VM. Until now the apply succeeded and the
+  VMs kept the old template.
+- `datadack_autoscaling_group`: plans warn when DataDack stopped replacing VMs
+  before all of them had the new version of the launch template.
+- Auto scaling is open to every account.
+
 ## 0.2.1 - 2026-12-30
 
 - A `datadack_launch_template` without `boot_disk_gb` can be created. It

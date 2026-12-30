@@ -4,15 +4,12 @@ page_title: "datadack_autoscaling_group Resource - DataDack"
 subcategory: ""
 description: |-
   A group that keeps a number of VMs running from a datadack_launch_template, and replaces those that fail. datadack_autoscaling_policy and datadack_autoscaling_schedule change the number.
-  ~> Auto scaling is in early access. DataDack support opens it for an account.
   ~> Every VM of the group is billed as its launch template says. Destroying the group deletes its VMs, with what is on them.
 ---
 
 # datadack_autoscaling_group (Resource)
 
 A group that keeps a number of VMs running from a `datadack_launch_template`, and replaces those that fail. `datadack_autoscaling_policy` and `datadack_autoscaling_schedule` change the number.
-
-~> Auto scaling is in early access. DataDack support opens it for an account.
 
 ~> Every VM of the group is billed as its launch template says. Destroying the group deletes its VMs, with what is on them.
 
@@ -79,7 +76,7 @@ resource "datadack_autoscaling_group" "web" {
 - `desired_size` (Number) How many VMs the group has now. Leave it out when a policy or schedule scales the group: the group then starts with `min_size`, and Terraform does not undo the scaling.
 - `health_check_grace_seconds` (Number) How long a new VM has before its health counts. 300 by default.
 - `health_check_type` (String) When a VM counts as failed and is replaced: `instance` (the default) when it does not run, `load_balancer` also when the health check of a target group fails.
-- `instance_refresh` (Attributes) Replaces the running VMs, a few at a time, when `launch_template_id`, `launch_template_version` or `machine_types` changes. Needs `launch_template_version`. Without it only VMs launched later follow the change. Terraform starts the replacement and does not wait for its end; the console shows how it goes. (see [below for nested schema](#nestedatt--instance_refresh))
+- `instance_refresh` (Attributes) Replaces the running VMs, a few at a time, when `launch_template_id`, `launch_template_version` or `machine_types` changes. Needs `launch_template_version`. Without it only VMs launched later follow the change. Terraform starts the replacement and does not wait for its end; the console shows how it goes. If it fails, later plans warn about it. (see [below for nested schema](#nestedatt--instance_refresh))
 - `launch_template_version` (Number) The template's version. The template's default version when left out. Set it to `datadack_launch_template.<name>.version` to have the group follow the template and `instance_refresh` replace the VMs.
 - `machine_types` (List of String) Names of machine types to use instead of the template's, the preferred one first. The next one is used when no host has room for the one before.
 - `max_vm_lifetime_seconds` (Number) Replaces every VM that is older than this. No limit when left out.
@@ -99,7 +96,7 @@ resource "datadack_autoscaling_group" "web" {
 Optional:
 
 - `max_healthy_percent` (Number) Above 100, new VMs are launched before old ones go, but never more than `max_size` in all. 100 by default.
-- `min_healthy_percent` (Number) How much of the group keeps running meanwhile. 90 by default.
+- `min_healthy_percent` (Number) How much of the group keeps running meanwhile. 90 by default. 100 needs room for one more VM: `max_size` above the group's size, and `max_healthy_percent` above 100.
 
 
 <a id="nestedatt--timeouts"></a>
