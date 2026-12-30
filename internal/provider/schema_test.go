@@ -80,6 +80,10 @@ func replaces(ctx context.Context, a schema.Attribute) bool {
 		for _, m := range a.PlanModifiers {
 			texts = append(texts, m.Description(ctx))
 		}
+	case schema.MapAttribute:
+		for _, m := range a.PlanModifiers {
+			texts = append(texts, m.Description(ctx))
+		}
 	case schema.Float64Attribute:
 		for _, m := range a.PlanModifiers {
 			texts = append(texts, m.Description(ctx))
