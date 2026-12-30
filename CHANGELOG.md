@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.7.0 - 2026-12-30
+
+- `datadack_api`, `datadack_api_integration` and `datadack_api_route`: HTTP APIs
+  whose routes call functions and other web servers.
+- `datadack_api_authorizer`: lets in only callers with a token (JWT), or those
+  that a function accepts.
+- `datadack_api_stage` and `datadack_api_deployment`: versions of an API with
+  their own variables and limits.
+- `datadack_api_key` and `datadack_api_usage_plan`: keys for callers, with a
+  limit and a quota.
+
 ## 0.6.0 - 2026-12-30
 
 - `datadack_function`: serverless functions, made of files in the configuration.
