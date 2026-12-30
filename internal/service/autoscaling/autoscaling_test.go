@@ -5,12 +5,15 @@ import (
 	"strings"
 	"testing"
 
+	datadack "github.com/DataDack/datadack-go"
 	"github.com/DataDack/datadack-go/datadacktest"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	pt "github.com/DataDack/terraform-provider-datadack/internal/providertest"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/autoscaling"
 )
 
 const (
@@ -215,6 +218,72 @@ func TestNewTemplateVersionReplacesTheVMs(t *testing.T) {
 		// Without the block only new VMs follow.
 		resource.TestStep{Config: config(60, ""), Check: pt.All(refreshes(2), pt.Value(group, "launch_template_version", "4"))},
 	)
+}
+
+// With no room for one more VM and none to spare, DataDack would accept the
+// change and give up after the apply.
+func TestReplacementWithoutRoomIsRefused(t *testing.T) {
+	config := func(disk int, fields, refresh string) string {
+		return groupWith(fmt.Sprintf("boot_disk_gb = %d", disk), "min_size = 1\nlaunch_template_version = datadack_launch_template.web.version\n"+fields+"\ninstance_refresh = { "+refresh+" }")
+	}
+	const none, some = "min_healthy_percent = 100, max_healthy_percent = 200", "min_healthy_percent = 50"
+	full := "max_size = 2\ndesired_size = 2"
+	s := datadacktest.New(t)
+	pt.Run(t, s,
+		resource.TestStep{Config: config(30, full, none)},
+		resource.TestStep{Config: config(40, full, none), PlanOnly: true, ExpectError: pt.Matches("the group has 2 of at most 2 VMs")},
+		// Other changes are still fine.
+		resource.TestStep{Config: config(30, full+"\ncooldown_seconds = 60", none)},
+		resource.TestStep{Config: config(40, "max_size = 3\ndesired_size = 2", none), Check: pt.Value(group, "launch_template_version", "2")},
+		resource.TestStep{Config: config(50, "max_size = 3\ndesired_size = 2", "min_healthy_percent = 100"), PlanOnly: true, ExpectError: pt.Matches("max_healthy_percent is 100")},
+		resource.TestStep{Config: config(50, full, some), Check: pt.Value(group, "launch_template_version", "3")},
+		// Without a size of its own, what the group has now counts.
+		resource.TestStep{Config: config(60, "max_size = 2", none), PlanOnly: true, ExpectError: pt.Matches("the group has 2 of at most 2 VMs")},
+	)
+}
+
+func TestFailedReplacementIsReported(t *testing.T) {
+	ctx := t.Context()
+	s := datadacktest.New(t)
+	asg := s.Put("asg", datadacktest.Object{"name": "web"})
+	key, err := datadack.NewAccessKey(datadacktest.AccessKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := datadack.New(datadack.Config{Credential: key, Endpoint: s.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g := &datadack.AutoScalingGroup{ID: asg, Name: "web", LaunchTemplateVersion: 2}
+	report := func() string {
+		var diags diag.Diagnostics
+		autoscaling.ReportFailedRefresh(ctx, c, g, &diags)
+		if diags.HasError() || diags.WarningsCount() > 1 {
+			t.Errorf("%v", diags)
+		}
+		if len(diags) == 0 {
+			return ""
+		}
+		return diags[0].Detail()
+	}
+	vm := s.Put("vm", datadacktest.Object{"asg_id": asg, "name": "web-1", "status": "running", "template_version": 1})
+	s.Put("refresh", datadacktest.Object{"asg_id": asg, "status": "Failed", "target_template_version": 1, "reason": "old"})
+	if got := report(); got != "" {
+		t.Errorf("an earlier version's failure was reported: %s", got)
+	}
+	s.Put("refresh", datadacktest.Object{"asg_id": asg, "status": "Failed", "target_template_version": 2, "reason": "no room"})
+	if got := report(); !strings.Contains(got, "no room") {
+		t.Errorf("not reported: %q", got)
+	}
+	s.Change("vm", vm, datadacktest.Object{"template_version": 2})
+	if got := report(); got != "" {
+		t.Errorf("reported although every VM follows: %s", got)
+	}
+	s.Change("vm", vm, datadacktest.Object{"template_version": 1})
+	s.Put("refresh", datadacktest.Object{"asg_id": asg, "status": "Successful", "target_template_version": 2})
+	if got := report(); got != "" {
+		t.Errorf("reported after a later success: %s", got)
+	}
 }
 
 // VMs that do not start are no reason to delete the whole group.
