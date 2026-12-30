@@ -92,7 +92,8 @@ func RunWithKey(t *testing.T, s *datadacktest.Server, key string, steps ...resou
 			for _, kind := range []string{"vpc", "subnet", "group", "rule", "vm", "key", "ip", "disk", "snapshot",
 				"template", "asg", "policy", "schedule", "refresh", "lb", "listener", "lbrule", "tg", "target",
 				"acl", "aclrule", "aclsubnet", "ipset", "ipentry", "eni", "peering",
-				"table", "route", "routesubnet", "nat", "vpngateway", "vpnuser", "customergateway", "vpnconnection"} {
+				"table", "route", "routesubnet", "nat", "vpngateway", "vpnuser", "customergateway", "vpnconnection",
+				"snapshot", "snapschedule", "vmschedule", "domain"} {
 				if left := s.All(kind); len(left) > 0 {
 					return fmt.Errorf("left behind: %s %v", kind, left)
 				}

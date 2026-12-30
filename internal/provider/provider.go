@@ -19,6 +19,7 @@ import (
 
 	"github.com/DataDack/terraform-provider-datadack/internal/service/autoscaling"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/compute"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/domains"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/firewall"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/loadbalancer"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/storage"
@@ -156,6 +157,8 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		autoscaling.NewSchedule,
 		compute.NewSSHKey,
 		compute.NewVM,
+		domains.NewDomain,
+		domains.NewDomainVerification,
 		firewall.NewIPSet,
 		firewall.NewSecurityGroup,
 		firewall.NewSecurityGroupRule,
@@ -166,6 +169,9 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		loadbalancer.NewTargetGroupAttachment,
 		storage.NewDisk,
 		storage.NewDiskAttachment,
+		storage.NewSnapshotSchedule,
+		storage.NewSnapshotScheduleAttachment,
+		storage.NewVMSnapshot,
 		vpc.NewNATGateway,
 		vpc.NewNetworkACL,
 		vpc.NewNetworkACLAssociation,
