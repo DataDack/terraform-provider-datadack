@@ -7,7 +7,7 @@ description: |-
 # Getting started
 
 You need [Terraform](https://developer.hashicorp.com/terraform/install) 1.5 or
-newer, or OpenTofu, and a DataDack account. This guide makes a VPC and a subnet.
+newer and a DataDack account. This guide makes a VPC and a subnet.
 Both are free.
 
 ## 1. Sign in
@@ -38,7 +38,7 @@ terraform {
   required_providers {
     datadack = {
       source  = "DataDack/datadack"
-      version = "~> 0.1"
+      version = "~> 0.3"
     }
   }
 }

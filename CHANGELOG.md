@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 - 2026-12-30
+
+- The examples in the documentation ask for the current version, and every
+  release now updates them.
+- The documentation no longer says that the provider can be installed with
+  OpenTofu. It is not in the OpenTofu registry yet.
+
 ## 0.3.0 - 2026-12-30
 
 Networking.
@@ -17,7 +24,6 @@ Networking.
 - `datadack_ip_set` and lookups for IP sets and those that DataDack keeps up to
   date, for security group rules.
 - `datadack_network_interface` and `datadack_network_interface_attachment`.
-
 ## 0.2.2 - 2026-12-30
 
 - `datadack_autoscaling_group`: a change that is to replace the VMs is refused at

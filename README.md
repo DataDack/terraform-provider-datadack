@@ -1,13 +1,13 @@
 # Terraform Provider for DataDack
 
-Manage [DataDack Cloud](https://datadack.cloud) with Terraform or OpenTofu.
+Manage [DataDack Cloud](https://datadack.cloud) with Terraform.
 
 ```terraform
 terraform {
   required_providers {
     datadack = {
       source  = "DataDack/datadack"
-      version = "~> 0.1"
+      version = "~> 0.3"
     }
   }
 }
@@ -22,10 +22,11 @@ resource "datadack_vpc" "main" {
 New here? Follow [Getting started](docs/guides/getting-started.md). For a team, also read
 [Keeping the state in S3](docs/guides/state.md).
 
-It covers VPCs, subnets, security groups and their
-rules, SSH keys, static IPs, disks and Linux VMs. The pages in [docs](docs/index.md) describe every setting.
+It covers networks with their routes, NAT gateways, VPNs and peerings, security
+groups, SSH keys, static IPs, disks, Linux VMs, load balancers and auto scaling. The pages in [docs](docs/index.md) describe every setting.
 
-It works with Terraform 1.5 or newer and with OpenTofu.
+It works with Terraform 1.5 or newer. The tests also run with OpenTofu, but the
+provider is not in the OpenTofu registry yet.
 
 ## Good to know
 
