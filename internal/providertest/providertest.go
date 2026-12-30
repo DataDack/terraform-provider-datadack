@@ -95,7 +95,8 @@ func RunWithKey(t *testing.T, s *datadacktest.Server, key string, steps ...resou
 				"table", "route", "routesubnet", "nat", "vpngateway", "vpnuser", "customergateway", "vpnconnection",
 				"snapshot", "snapschedule", "vmschedule", "domain",
 				"iampolicy", "role", "iamgroup", "groupuser", "userrole", "attachment", "accesskey", "alarm", "channel",
-				"function", "functionurl", "functionschedule"} {
+				"function", "functionurl", "functionschedule",
+				"api", "apiintegration", "apiroute", "apiauthorizer", "apistage", "apideployment", "apikey", "apiplan"} {
 				if left := s.All(kind); len(left) > 0 {
 					return fmt.Errorf("left behind: %s %v", kind, left)
 				}
