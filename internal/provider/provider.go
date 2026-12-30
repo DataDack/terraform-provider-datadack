@@ -21,7 +21,9 @@ import (
 	"github.com/DataDack/terraform-provider-datadack/internal/service/compute"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/domains"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/firewall"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/iam"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/loadbalancer"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/monitoring"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/storage"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpc"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpn"
@@ -162,11 +164,20 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		firewall.NewIPSet,
 		firewall.NewSecurityGroup,
 		firewall.NewSecurityGroupRule,
+		iam.NewAccessKey,
+		iam.NewGroup,
+		iam.NewGroupMembership,
+		iam.NewPolicy,
+		iam.NewPolicyAttachment,
+		iam.NewRole,
+		iam.NewRoleAssignment,
 		loadbalancer.NewListener,
 		loadbalancer.NewListenerRule,
 		loadbalancer.NewLoadBalancer,
 		loadbalancer.NewTargetGroup,
 		loadbalancer.NewTargetGroupAttachment,
+		monitoring.NewAlarm,
+		monitoring.NewChannel,
 		storage.NewDisk,
 		storage.NewDiskAttachment,
 		storage.NewSnapshotSchedule,
@@ -204,6 +215,8 @@ func (*datadackProvider) DataSources(context.Context) []func() datasource.DataSo
 		firewall.NewIPSetData,
 		firewall.NewManagedIPSetData,
 		firewall.NewSecurityGroupData,
+		iam.NewPolicyData,
+		iam.NewUserData,
 		loadbalancer.NewLoadBalancerData,
 		loadbalancer.NewTargetGroupData,
 		storage.NewDiskData,
