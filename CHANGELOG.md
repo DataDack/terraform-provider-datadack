@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.3.0 - 2026-12-30
+
+Networking.
+
+- `datadack_nat_gateway`, `datadack_route_table` and `datadack_route`: internet
+  access for private subnets, and routes to peerings and VMs. Lookups for NAT
+  gateways and route tables, including the main one of a VPC.
+- `datadack_vpn_gateway` with `datadack_vpn_user` for devices (WireGuard and
+  OpenVPN), and with `datadack_customer_gateway` and `datadack_vpn_connection`
+  for whole networks. A VPN gateway never creates a NAT gateway by itself.
+- `datadack_vpc_peering` and `datadack_vpc_peering_accepter`, also between
+  accounts.
+- `datadack_network_acl` with its rules and associations, turned on for a VPC
+  with `enable_network_acls`.
+- `datadack_ip_set` and lookups for IP sets and those that DataDack keeps up to
+  date, for security group rules.
+- `datadack_network_interface` and `datadack_network_interface_attachment`.
+
 ## 0.2.2 - 2026-12-30
 
 - `datadack_autoscaling_group`: a change that is to replace the VMs is refused at
