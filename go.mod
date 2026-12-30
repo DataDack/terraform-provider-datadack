@@ -3,7 +3,7 @@ module github.com/DataDack/terraform-provider-datadack
 go 1.26.0
 
 require (
-	github.com/DataDack/datadack-go v0.5.0
+	github.com/DataDack/datadack-go v0.6.0
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
 	github.com/hashicorp/terraform-plugin-framework-jsontypes v0.2.0
 	github.com/hashicorp/terraform-plugin-framework-timeouts v0.7.0

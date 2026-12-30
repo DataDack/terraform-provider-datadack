@@ -94,7 +94,8 @@ func RunWithKey(t *testing.T, s *datadacktest.Server, key string, steps ...resou
 				"acl", "aclrule", "aclsubnet", "ipset", "ipentry", "eni", "peering",
 				"table", "route", "routesubnet", "nat", "vpngateway", "vpnuser", "customergateway", "vpnconnection",
 				"snapshot", "snapschedule", "vmschedule", "domain",
-				"iampolicy", "role", "iamgroup", "groupuser", "userrole", "attachment", "accesskey", "alarm", "channel"} {
+				"iampolicy", "role", "iamgroup", "groupuser", "userrole", "attachment", "accesskey", "alarm", "channel",
+				"function", "functionurl", "functionschedule"} {
 				if left := s.All(kind); len(left) > 0 {
 					return fmt.Errorf("left behind: %s %v", kind, left)
 				}

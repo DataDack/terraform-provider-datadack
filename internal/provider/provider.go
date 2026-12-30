@@ -24,6 +24,7 @@ import (
 	"github.com/DataDack/terraform-provider-datadack/internal/service/iam"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/loadbalancer"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/monitoring"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/serverless"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/storage"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpc"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/vpn"
@@ -178,6 +179,9 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		loadbalancer.NewTargetGroupAttachment,
 		monitoring.NewAlarm,
 		monitoring.NewChannel,
+		serverless.NewFunction,
+		serverless.NewSchedule,
+		serverless.NewURL,
 		storage.NewDisk,
 		storage.NewDiskAttachment,
 		storage.NewSnapshotSchedule,

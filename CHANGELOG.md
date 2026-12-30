@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 - 2026-12-30
+
+- `datadack_function`: serverless functions, made of files in the configuration.
+- `datadack_function_url` and `datadack_function_schedule`: call a function from
+  the web, or again and again.
+
 ## 0.5.0 - 2026-12-30
 
 - `datadack_iam_policy`, `datadack_iam_role` and `datadack_iam_group`, with
