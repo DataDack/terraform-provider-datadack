@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0 - 2026-12-30
+
+- `datadack_app`: web apps that DataDack builds from a GitHub repository.
+- `datadack_app_hostname` and `datadack_app_hostname_verification`: names of your
+  own domain for an app.
+- `datadack_certificate`: TLS certificates that you got elsewhere, for hostnames
+  and load balancers.
+
 ## 0.7.0 - 2026-12-30
 
 - `datadack_api`, `datadack_api_integration` and `datadack_api_route`: HTTP APIs

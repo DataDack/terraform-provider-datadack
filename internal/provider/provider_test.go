@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/DataDack/datadack-go/datadacktest"
+	"github.com/hashicorp/terraform-plugin-testing/config"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
@@ -211,7 +212,12 @@ func TestExamplesWork(t *testing.T) {
 	}
 	for _, name := range folders("resources") {
 		t.Run(name, func(t *testing.T) {
-			pt.Run(t, datadacktest.New(t), resource.TestStep{Config: read("resources/" + name + "/resource.tf")})
+			step := resource.TestStep{Config: read("resources/" + name + "/resource.tf")}
+			if name == "datadack_certificate" {
+				certificate, key := pt.Certificate(t, "www.example.com")
+				step.ConfigVariables = config.Variables{"certificate": config.StringVariable(certificate), "private_key": config.StringVariable(key)}
+			}
+			pt.Run(t, datadacktest.New(t), step)
 		})
 	}
 	// Data sources find what the resources' examples made.

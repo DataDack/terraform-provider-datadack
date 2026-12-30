@@ -43,8 +43,8 @@ type deploymentModel struct {
 
 // NewDeployment is the datadack_api_deployment resource.
 func NewDeployment() resource.Resource {
-	return &kind[deploymentModel]{name: "api_deployment", what: "deployment", importAs: []string{"api_id", "id"},
-		schema: schema.Schema{
+	return &fw.Kind[deploymentModel]{TypeName: "api_deployment", What: "deployment", ImportAs: []string{"api_id", "id"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "An API's routes and integrations as they are at one moment, for a `datadack_api_stage` that must not change with every edit.\n\n" +
 				"Put what a new deployment depends on into `triggers`, and set `create_before_destroy`, because the deployment that a stage serves cannot be deleted.",
 			Attributes: map[string]schema.Attribute{
@@ -55,7 +55,7 @@ func NewDeployment() resource.Resource {
 					PlanModifiers: []planmodifier.Map{mapplanmodifier.RequiresReplace()}, Validators: []validator.Map{mapvalidator.SizeAtLeast(1)}},
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *deploymentModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *deploymentModel) (bool, error) {
 			v, err := c.APIs.CreateDeployment(ctx, m.API.ValueString(), m.Description.ValueString())
 			if err != nil {
 				return false, err
@@ -63,14 +63,14 @@ func NewDeployment() resource.Resource {
 			m.ID = types.StringValue(v.ID)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *deploymentModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *deploymentModel) error {
 			v, err := c.APIs.GetDeployment(ctx, m.API.ValueString(), m.ID.ValueString())
 			if err == nil {
 				m.Description = fw.OptionalString(v.Description)
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *deploymentModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *deploymentModel) error {
 			return c.APIs.DeleteDeployment(ctx, m.API.ValueString(), m.ID.ValueString())
 		},
 	}
@@ -123,9 +123,9 @@ func NewStage() resource.Resource {
 		}
 		return err
 	}
-	return &kind[stageModel]{name: "api_stage", what: "stage", importAs: []string{"api_id", "name"},
-		updatable: []string{"description", "deployment_id", "variables", "throttle", "route_throttles"},
-		schema: schema.Schema{
+	return &fw.Kind[stageModel]{TypeName: "api_stage", What: "stage", ImportAs: []string{"api_id", "name"},
+		Fields: []string{"description", "deployment_id", "variables", "throttle", "route_throttles"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "A version of an API that callers reach, with its own variables and limits. Its name is the first part of the path: the stage `v1` answers at `<endpoint>/v1/…`.\n\n" +
 				"An API comes with the stage `$default`, which answers without a name in the path. This resource with the name `$default` takes that stage over, " +
 				"and destroying it sets the stage back to how it came, because an API always has it.",
@@ -140,7 +140,7 @@ func NewStage() resource.Resource {
 					NestedObject: schema.NestedAttributeObject{Attributes: limitFields()}},
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *stageModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *stageModel) (bool, error) {
 			if m.Name.ValueString() == datadack.DefaultStage {
 				err := save(ctx, c, m)
 				return err == nil, err
@@ -152,15 +152,15 @@ func NewStage() resource.Resource {
 			m.from(v)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *stageModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *stageModel) error {
 			v, err := c.APIs.GetStage(ctx, m.API.ValueString(), m.Name.ValueString())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		update: save,
-		remove: func(ctx context.Context, c *datadack.Client, m *stageModel) error {
+		Change: save,
+		Drop: func(ctx context.Context, c *datadack.Client, m *stageModel) error {
 			if m.Name.ValueString() != datadack.DefaultStage {
 				return c.APIs.DeleteStage(ctx, m.API.ValueString(), m.Name.ValueString())
 			}
@@ -191,9 +191,9 @@ func (m *keyModel) input() datadack.APIKeyConfig {
 
 // NewKey is the datadack_api_key resource.
 func NewKey() resource.Resource {
-	return &kind[keyModel]{name: "api_key", what: "API key", importAs: []string{"id"},
-		updatable: []string{"name", "description", "enabled"},
-		schema: schema.Schema{
+	return &fw.Kind[keyModel]{TypeName: "api_key", What: "API key", ImportAs: []string{"id"},
+		Fields: []string{"name", "description", "enabled"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "A key for a caller of your APIs, who sends it in the header `X-Api-Key`. It works for the stages of the `datadack_api_usage_plan`s that it is in, on routes with `api_key_required`.\n\n" +
 				"This is not a key to DataDack itself; that is a `datadack_access_key`. The value is in Terraform's state, so keep the state private.",
 			Attributes: map[string]schema.Attribute{
@@ -205,7 +205,7 @@ func NewKey() resource.Resource {
 					PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *keyModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *keyModel) (bool, error) {
 			v, err := c.APIs.CreateKey(ctx, m.input())
 			if err != nil {
 				return false, err
@@ -214,7 +214,7 @@ func NewKey() resource.Resource {
 			m.Value = types.StringValue(v.Value)
 			return true, nil
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *keyModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *keyModel) error {
 			v, err := c.APIs.GetKey(ctx, m.ID.ValueString())
 			if err != nil {
 				return err
@@ -227,14 +227,14 @@ func NewKey() resource.Resource {
 			m.Value = types.StringValue(value)
 			return err
 		},
-		update: func(ctx context.Context, c *datadack.Client, m *keyModel) error {
+		Change: func(ctx context.Context, c *datadack.Client, m *keyModel) error {
 			v, err := c.APIs.UpdateKey(ctx, m.ID.ValueString(), m.input())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *keyModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *keyModel) error {
 			return c.APIs.DeleteKey(ctx, m.ID.ValueString())
 		},
 	}
@@ -290,9 +290,9 @@ func (m *planModel) input() datadack.UsagePlan {
 
 // NewUsagePlan is the datadack_api_usage_plan resource.
 func NewUsagePlan() resource.Resource {
-	return &kind[planModel]{name: "api_usage_plan", what: "usage plan", importAs: []string{"id"},
-		updatable: []string{"name", "description", "throttle", "quota", "api_key_ids", "stages"},
-		schema: schema.Schema{
+	return &fw.Kind[planModel]{TypeName: "api_usage_plan", What: "usage plan", ImportAs: []string{"id"},
+		Fields: []string{"name", "description", "throttle", "quota", "api_key_ids", "stages"},
+		Attrs: schema.Schema{
 			MarkdownDescription: "Which API keys work for which stages, and how much each key may use them. The limits count for routes with `api_key_required`.",
 			Attributes: map[string]schema.Attribute{
 				"id":          fw.Computed("The plan's id."),
@@ -311,7 +311,7 @@ func NewUsagePlan() resource.Resource {
 					}}},
 			},
 		},
-		create: func(ctx context.Context, c *datadack.Client, m *planModel) (bool, error) {
+		Make: func(ctx context.Context, c *datadack.Client, m *planModel) (bool, error) {
 			v, err := c.APIs.CreatePlan(ctx, m.input())
 			if v == nil {
 				return false, err
@@ -319,21 +319,21 @@ func NewUsagePlan() resource.Resource {
 			m.from(v)
 			return true, err
 		},
-		read: func(ctx context.Context, c *datadack.Client, m *planModel) error {
+		Look: func(ctx context.Context, c *datadack.Client, m *planModel) error {
 			v, err := c.APIs.GetPlan(ctx, m.ID.ValueString())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		update: func(ctx context.Context, c *datadack.Client, m *planModel) error {
+		Change: func(ctx context.Context, c *datadack.Client, m *planModel) error {
 			v, err := c.APIs.UpdatePlan(ctx, m.ID.ValueString(), m.input())
 			if err == nil {
 				m.from(v)
 			}
 			return err
 		},
-		remove: func(ctx context.Context, c *datadack.Client, m *planModel) error {
+		Drop: func(ctx context.Context, c *datadack.Client, m *planModel) error {
 			return c.APIs.DeletePlan(ctx, m.ID.ValueString())
 		},
 	}

@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 
 	"github.com/DataDack/terraform-provider-datadack/internal/service/apigateway"
+	"github.com/DataDack/terraform-provider-datadack/internal/service/apps"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/autoscaling"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/compute"
 	"github.com/DataDack/terraform-provider-datadack/internal/service/domains"
@@ -191,6 +192,10 @@ func (*datadackProvider) Resources(context.Context) []func() resource.Resource {
 		apigateway.NewStage,
 		apigateway.NewKey,
 		apigateway.NewUsagePlan,
+		apps.NewApp,
+		apps.NewHostname,
+		apps.NewHostnameVerification,
+		apps.NewCertificate,
 		storage.NewDisk,
 		storage.NewDiskAttachment,
 		storage.NewSnapshotSchedule,
