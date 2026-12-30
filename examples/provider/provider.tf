@@ -2,7 +2,7 @@ terraform {
   required_providers {
     datadack = {
       source  = "DataDack/datadack"
-      version = "~> 0.3"
+      version = "~> 0.4"
     }
   }
 }

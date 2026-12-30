@@ -1,0 +1,1 @@
+terraform import datadack_domain_verification.main example.com

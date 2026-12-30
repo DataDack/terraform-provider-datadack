@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 - 2026-12-30
+
+- `datadack_vm_snapshot`, `datadack_snapshot_schedule` and
+  `datadack_snapshot_schedule_attachment`: snapshots of VMs, also at fixed times.
+- `datadack_domain` and `datadack_domain_verification`: prove that a domain is
+  yours, together with the provider of its DNS.
+
 ## 0.3.1 - 2026-12-30
 
 - The examples in the documentation ask for the current version, and every
