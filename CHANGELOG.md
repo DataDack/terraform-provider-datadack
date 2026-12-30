@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.5.0 - 2026-12-30
+
+- `datadack_iam_policy`, `datadack_iam_role` and `datadack_iam_group`, with
+  `datadack_iam_policy_attachment`, `datadack_iam_role_assignment` and
+  `datadack_iam_group_membership`: who may do what in the account. Lookups for
+  policies, also the ready ones of DataDack, and for users.
+- `datadack_access_key`: access keys of users, limited to some actions or to a
+  time.
+- `datadack_alarm` and `datadack_alert_channel`: alarms on metrics, sent to
+  Discord, a webhook or Jira.
+
 ## 0.4.0 - 2026-12-30
 
 - `datadack_vm_snapshot`, `datadack_snapshot_schedule` and
